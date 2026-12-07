@@ -106,6 +106,59 @@ function expensesToRows(expenses: Expense[]) {
   }));
 }
 
+type Row = Record<string, string | number | boolean | undefined>;
+const asStr = (v: Row[string]) => (v === undefined || v === '' ? '' : String(v));
+const asNum = (v: Row[string]) => Number(v) || 0;
+const asBool = (v: Row[string]) => v === true || v === 'TRUE' || v === 'true' || v === 1;
+
+function rowsToBills(rows: Row[]): Bill[] {
+  return rows.map((row) => ({
+    id: asStr(row.id) || newId(),
+    name: asStr(row.nome),
+    category: asStr(row.categoria) as Bill['category'],
+    owner: asStr(row.responsavel) as Bill['owner'],
+    dueDay: asNum(row.dia) || 1,
+    expectedAmount: asNum(row.valor_previsto),
+    active: asBool(row.ativa),
+    endMonth: asStr(row.ate) || null,
+  }));
+}
+
+function rowsToBillEntries(rows: Row[]): BillEntry[] {
+  return rows.map((row) => ({
+    id: asStr(row.id) || newId(),
+    billId: asStr(row.conta_id),
+    month: asStr(row.mes),
+    amount: asNum(row.valor),
+    status: (asStr(row.status) || 'pendente') as BillStatus,
+  }));
+}
+
+function rowsToIncomes(rows: Row[]): Income[] {
+  return rows.map((row) => ({
+    id: asStr(row.id) || newId(),
+    name: asStr(row.nome),
+    owner: asStr(row.responsavel) as Income['owner'],
+    amount: asNum(row.valor),
+    day: asNum(row.dia) || 1,
+    kind: asStr(row.tipo) as Income['kind'],
+    uncertainFrom: asStr(row.incerta_desde) || null,
+    endMonth: asStr(row.ate) || null,
+    isBenefit: asBool(row.beneficio),
+  }));
+}
+
+function rowsToExpenses(rows: Row[]): Expense[] {
+  return rows.map((row) => ({
+    id: asStr(row.id) || newId(),
+    date: asStr(row.data),
+    description: asStr(row.descricao),
+    category: asStr(row.categoria) as Expense['category'],
+    amount: asNum(row.valor),
+    paidBy: asStr(row.pago_por) as Expense['paidBy'],
+  }));
+}
+
 function downloadBlob(content: BlobPart, filename: string, type: string) {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
@@ -146,6 +199,7 @@ interface DataContextValue {
   exportExcel: () => void;
   exportCsv: (table: CsvTable) => void;
   importExcel: (file: File) => Promise<void>;
+  importCsv: (table: CsvTable, file: File) => Promise<void>;
   resetToExample: () => void;
 }
 
@@ -287,55 +341,32 @@ export function DataProvider({ children }: { children: ReactNode }) {
         throw new Error('Planilhas esperadas (Contas, Rendas, Gastos) não encontradas.');
       }
 
-      type Row = Record<string, string | number | boolean | undefined>;
-      const asStr = (v: Row[string]) => (v === undefined || v === '' ? '' : String(v));
-      const asNum = (v: Row[string]) => Number(v) || 0;
-      const asBool = (v: Row[string]) => v === true || v === 'TRUE' || v === 'true' || v === 1;
-
-      const bills: Bill[] = XLSX.utils.sheet_to_json<Row>(billsSheet).map((row) => ({
-        id: asStr(row.id) || newId(),
-        name: asStr(row.nome),
-        category: asStr(row.categoria) as Bill['category'],
-        owner: asStr(row.responsavel) as Bill['owner'],
-        dueDay: asNum(row.dia) || 1,
-        expectedAmount: asNum(row.valor_previsto),
-        active: asBool(row.ativa),
-        endMonth: asStr(row.ate) || null,
-      }));
-
-      const billEntries: BillEntry[] = entriesSheet
-        ? XLSX.utils.sheet_to_json<Row>(entriesSheet).map((row) => ({
-            id: asStr(row.id) || newId(),
-            billId: asStr(row.conta_id),
-            month: asStr(row.mes),
-            amount: asNum(row.valor),
-            status: (asStr(row.status) || 'pendente') as BillStatus,
-          }))
-        : [];
-
-      const incomes: Income[] = XLSX.utils.sheet_to_json<Row>(incomesSheet).map((row) => ({
-        id: asStr(row.id) || newId(),
-        name: asStr(row.nome),
-        owner: asStr(row.responsavel) as Income['owner'],
-        amount: asNum(row.valor),
-        day: asNum(row.dia) || 1,
-        kind: asStr(row.tipo) as Income['kind'],
-        uncertainFrom: asStr(row.incerta_desde) || null,
-        endMonth: asStr(row.ate) || null,
-        isBenefit: asBool(row.beneficio),
-      }));
-
-      const expenses: Expense[] = XLSX.utils.sheet_to_json<Row>(expensesSheet).map((row) => ({
-        id: asStr(row.id) || newId(),
-        date: asStr(row.data),
-        description: asStr(row.descricao),
-        category: asStr(row.categoria) as Expense['category'],
-        amount: asNum(row.valor),
-        paidBy: asStr(row.pago_por) as Expense['paidBy'],
-      }));
+      const bills = rowsToBills(XLSX.utils.sheet_to_json<Row>(billsSheet));
+      const billEntries = entriesSheet ? rowsToBillEntries(XLSX.utils.sheet_to_json<Row>(entriesSheet)) : [];
+      const incomes = rowsToIncomes(XLSX.utils.sheet_to_json<Row>(incomesSheet));
+      const expenses = rowsToExpenses(XLSX.utils.sheet_to_json<Row>(expensesSheet));
 
       setData({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes });
       toast.success('Dados importados do Excel.');
+    } catch {
+      toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');
+    }
+  }, []);
+
+  const importCsv = useCallback(async (table: CsvTable, file: File) => {
+    try {
+      const text = await file.text();
+      const wb = XLSX.read(text, { type: 'string', raw: true });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      if (!sheet) throw new Error('CSV vazio.');
+      const rows = XLSX.utils.sheet_to_json<Row>(sheet);
+
+      setData((prev) => {
+        if (table === 'contas') return { ...prev, bills: rowsToBills(rows) };
+        if (table === 'rendas') return { ...prev, incomes: rowsToIncomes(rows) };
+        return { ...prev, expenses: rowsToExpenses(rows) };
+      });
+      toast.success('Dados importados do CSV.');
     } catch {
       toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');
     }
@@ -365,6 +396,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       exportExcel,
       exportCsv,
       importExcel,
+      importCsv,
       resetToExample,
     }),
     [
@@ -382,6 +414,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       exportExcel,
       exportCsv,
       importExcel,
+      importCsv,
       resetToExample,
     ],
   );

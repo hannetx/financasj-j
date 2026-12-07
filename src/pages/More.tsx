@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Banknote,
@@ -34,8 +34,10 @@ const CSV_TABLES: { value: CsvTable; label: string }[] = [
 
 export function More() {
   const { theme, toggleTheme } = useTheme();
-  const { exportExcel, exportCsv, importExcel, resetToExample } = useData();
+  const { exportExcel, exportCsv, importExcel, importCsv, resetToExample } = useData();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const csvInputRef = useRef<HTMLInputElement>(null);
+  const [csvImportTable, setCsvImportTable] = useState<CsvTable | null>(null);
 
   function handleImportClick() {
     fileInputRef.current?.click();
@@ -45,6 +47,18 @@ export function More() {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (file) await importExcel(file);
+  }
+
+  function handleCsvImportClick(table: CsvTable) {
+    setCsvImportTable(table);
+    csvInputRef.current?.click();
+  }
+
+  async function handleCsvFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file && csvImportTable) await importCsv(csvImportTable, file);
+    setCsvImportTable(null);
   }
 
   function handleReset() {
@@ -109,24 +123,45 @@ export function More() {
           <div className="border-t border-border pt-3">
             <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <FileText className="h-3.5 w-3.5" />
-              Prefere CSV? (ex.: para importar no Excel Online ou Google Sheets)
+              Prefere CSV? (ex.: Excel Online ou Google Sheets)
             </p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-2">
               {CSV_TABLES.map(({ value, label }) => (
-                <Button
-                  key={value}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => exportCsv(value)}
-                >
-                  {label}
-                </Button>
+                <div key={value} className="flex items-center gap-2">
+                  <span className="w-16 shrink-0 text-sm text-foreground">{label}</span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => exportCsv(value)}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Exportar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => handleCsvImportClick(value)}
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    Importar
+                  </Button>
+                </div>
               ))}
             </div>
+            <input
+              ref={csvInputRef}
+              type="file"
+              accept=".csv"
+              className="hidden"
+              onChange={handleCsvFileSelected}
+            />
             <p className="mt-2 text-xs text-muted-foreground">
-              Cada botão baixa um .csv dessa tabela. É só para visualizar/editar fora do app — a
-              importação de volta só funciona pelo Excel (.xlsx) acima.
+              Importar um .csv substitui só os dados dessa tabela — as outras continuam como
+              estavam.
             </p>
           </div>
         </CardContent>

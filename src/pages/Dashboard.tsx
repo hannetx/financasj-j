@@ -1,25 +1,35 @@
 import { useMemo } from 'react';
-import { Banknote, CheckCircle2, Gift, HandCoins, Receipt } from 'lucide-react';
-import { MonthSwitcher } from '../components/month-switcher';
-import { SobraCard } from '../components/sobra-card';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Banknote, CheckCircle2, Gift, HandCoins, Receipt, TrendingDown, TrendingUp } from 'lucide-react';
+import { YearMonthNav } from '../components/year-month-nav';
 import { StatCard } from '../components/stat-card';
+import { Sparkline } from '../components/sparkline';
 import { UpcomingBillsList } from '../components/upcoming-bills-list';
-import { MonthlyBarChart } from '../components/charts/MonthlyBarChart';
+import { IncomeExpenseBarChart } from '../components/charts/IncomeExpenseBarChart';
+import { IncomeExpenseLineChart } from '../components/charts/IncomeExpenseLineChart';
 import { CategoryDonutChart } from '../components/charts/CategoryDonutChart';
+import { CategoryShareRings } from '../components/charts/CategoryShareRings';
+import { CategoryBreakdownList } from '../components/charts/CategoryBreakdownList';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useMonth } from '../context/MonthContext';
 import { useBillEntryMutation, useFinanceBundle } from '../hooks/useFinance';
+import { cn } from '../lib/utils';
 import {
+  dateToMonthKey,
   expensesByCategoryForMonth,
+  expensesByCategoryForYear,
+  formatBRL,
+  formatMonthLabel,
   getMonthSummary,
   getUpcomingBills,
   lastMonthsTotals,
-  dateToMonthKey,
+  monthlyIncomeExpenseForYear,
+  splitMonthKey,
 } from '../lib/finance';
 
 export function Dashboard() {
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const { bills, billEntries, expenses, incomes, isLoading } = useFinanceBundle();
   const markPaid = useBillEntryMutation();
   const referenceDate = useMemo(() => {
@@ -31,26 +41,80 @@ export function Dashboard() {
     return <DashboardSkeleton />;
   }
 
+  const { year } = splitMonthKey(month);
   const summary = getMonthSummary(bills, billEntries, expenses, incomes, month);
   const upcoming = getUpcomingBills(bills, billEntries, referenceDate, 7);
-  const categoryTotals = expensesByCategoryForMonth(expenses, month);
-  const monthlyTotals = lastMonthsTotals(bills, billEntries, expenses, month, 12);
+  const categoryTotalsMonth = expensesByCategoryForMonth(expenses, month);
+  const categoryTotalsYear = expensesByCategoryForYear(expenses, year);
+  const yearSeries = monthlyIncomeExpenseForYear(bills, billEntries, expenses, incomes, year);
+  const expenseHistory = lastMonthsTotals(bills, billEntries, expenses, month, 6).map((m) => m.total);
+  const sobraHistory = yearSeries
+    .filter((m) => m.month <= month)
+    .slice(-6)
+    .map((m) => m.income - m.expense);
+
+  const monthLabel = formatMonthLabel(month);
+  const capitalizedLabel = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
+  const sobraPositive = summary.sobra >= 0;
+  const totalExpenseMonth = summary.fixedTotal + summary.variableTotal;
 
   return (
     <div className="space-y-6">
-      <MonthSwitcher month={month} onChange={setMonth} />
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="hidden text-xl font-bold text-foreground md:block">{capitalizedLabel}</h1>
+        <YearMonthNav variant="bar" className="md:hidden" />
+      </div>
 
-      <SobraCard sobra={summary.sobra} incomeCash={summary.incomeCash} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Card className="overflow-hidden">
+          <CardContent className="flex items-start justify-between gap-3 p-5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+                {sobraPositive ? (
+                  <TrendingUp className="h-4 w-4 text-success" />
+                ) : (
+                  <TrendingDown className="h-4 w-4 text-destructive" />
+                )}
+                Saldo do mês
+              </div>
+              <p
+                className={cn(
+                  'tabular-nums-amount mt-1 text-3xl font-extrabold',
+                  sobraPositive ? 'text-success' : 'text-destructive',
+                )}
+              >
+                {sobraPositive ? '' : '-'}
+                {formatBRL(Math.abs(summary.sobra))}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Renda em dinheiro: {formatBRL(summary.incomeCash)}
+              </p>
+            </div>
+            <Sparkline values={sobraHistory} className="mt-1 shrink-0" />
+          </CardContent>
+        </Card>
+
+        <Card className="overflow-hidden">
+          <CardContent className="flex items-start justify-between gap-3 p-5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-sm font-medium text-muted-foreground">
+                <Receipt className="h-4 w-4" />
+                Despesas do mês
+              </div>
+              <p className="tabular-nums-amount mt-1 text-3xl font-extrabold text-foreground">
+                {formatBRL(totalExpenseMonth)}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Contas fixas {formatBRL(summary.fixedTotal)} · Variáveis {formatBRL(summary.variableTotal)}
+              </p>
+            </div>
+            <Sparkline values={expenseHistory} className="mt-1 shrink-0" />
+          </CardContent>
+        </Card>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <StatCard label="Contas fixas" value={summary.fixedTotal} icon={<Receipt className="h-4 w-4" />} />
-        <StatCard label="Gastos variáveis" value={summary.variableTotal} icon={<HandCoins className="h-4 w-4" />} />
-        <StatCard
-          label="Já pago"
-          value={summary.fixedPaid}
-          tone="success"
-          icon={<CheckCircle2 className="h-4 w-4" />}
-        />
+        <StatCard label="Já pago" value={summary.fixedPaid} tone="success" icon={<CheckCircle2 className="h-4 w-4" />} />
         <StatCard
           label="Ainda a pagar"
           value={summary.fixedPending}
@@ -64,6 +128,7 @@ export function Dashboard() {
           hint="Vale e iFood — não entram na sobra"
           icon={<Gift className="h-4 w-4" />}
         />
+        <StatCard label="Gastos variáveis" value={summary.variableTotal} icon={<HandCoins className="h-4 w-4" />} />
       </div>
 
       <Card>
@@ -87,23 +152,86 @@ export function Dashboard() {
       </Card>
 
       <Card>
+        <SectionHeader title="Análise mensal" hint={`Receita x despesa em ${year}`} />
+        <CardContent className="pt-0">
+          <IncomeExpenseBarChart data={yearSeries} />
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Despesas no mês</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <CategoryDonutChart data={categoryTotalsMonth} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Despesas no ano</CardTitle>
+          </CardHeader>
+          <CardContent className="pt-0">
+            <CategoryDonutChart data={categoryTotalsYear} />
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
         <CardHeader>
-          <CardTitle>Gastos totais dos últimos 12 meses</CardTitle>
+          <CardTitle>Participação na base anual</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <MonthlyBarChart data={monthlyTotals} />
+          <CategoryShareRings data={categoryTotalsYear} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <SectionHeader title="Detalhamento de despesas" linkTo="/gastos" linkLabel="Editar gastos" />
+        <CardContent className="pt-0">
+          <CategoryBreakdownList data={categoryTotalsMonth} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Gastos por categoria no mês</CardTitle>
+          <CardTitle>Receitas e despesas</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <CategoryDonutChart data={categoryTotals} />
+          <IncomeExpenseLineChart data={yearSeries} />
         </CardContent>
       </Card>
     </div>
+  );
+}
+
+function SectionHeader({
+  title,
+  hint,
+  linkTo,
+  linkLabel,
+}: {
+  title: string;
+  hint?: string;
+  linkTo?: string;
+  linkLabel?: string;
+}) {
+  return (
+    <CardHeader className="flex-row items-center justify-between gap-2 space-y-0">
+      <div>
+        <CardTitle>{title}</CardTitle>
+        {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      {linkTo && linkLabel && (
+        <Link
+          to={linkTo}
+          className="flex shrink-0 items-center gap-1 text-xs font-semibold text-primary hover:underline"
+        >
+          {linkLabel}
+          <ArrowRight className="h-3.5 w-3.5" />
+        </Link>
+      )}
+    </CardHeader>
   );
 }
 
@@ -111,14 +239,18 @@ function DashboardSkeleton() {
   return (
     <div className="space-y-6">
       <Skeleton className="h-8 w-48" />
-      <Skeleton className="h-36 w-full rounded-2xl" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Skeleton className="h-28 w-full rounded-2xl" />
+        <Skeleton className="h-28 w-full rounded-2xl" />
+      </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {Array.from({ length: 5 }).map((_, i) => (
+        {Array.from({ length: 4 }).map((_, i) => (
           <Skeleton key={i} className="h-24 w-full rounded-2xl" />
         ))}
       </div>
       <Skeleton className="h-56 w-full rounded-2xl" />
-      <Skeleton className="h-56 w-full rounded-2xl" />
+      <Skeleton className="h-72 w-full rounded-2xl" />
+      <Skeleton className="h-64 w-full rounded-2xl" />
     </div>
   );
 }

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Bill, BillEntry, Expense, Income } from '../types/domain';
 import {
+  expensesByCategoryForYear,
+  getAvailableYears,
   getMonthSummary,
   getUpcomingBills,
+  monthlyIncomeExpenseForYear,
   parseAmount,
 } from './finance';
 
@@ -166,5 +169,43 @@ describe('parseAmount', () => {
 
   it('entende "80"', () => {
     expect(parseAmount('80')).toBe(80);
+  });
+});
+
+describe('expensesByCategoryForYear', () => {
+  it('soma os dois gastos de dezembro/2026 nas categorias certas, e nada em outro ano', () => {
+    const byYear = expensesByCategoryForYear(seedExpenses(), 2026);
+    expect(byYear.mercado).toBe(600);
+    expect(byYear.acougue).toBe(320);
+    expect(expensesByCategoryForYear(seedExpenses(), 2027)).toEqual({});
+  });
+});
+
+describe('monthlyIncomeExpenseForYear', () => {
+  it('dezembro/2026 bate com a sobra calculada por getMonthSummary', () => {
+    const months = monthlyIncomeExpenseForYear(seedBills(), [], seedExpenses(), seedIncomes(), 2026);
+    const dec = months.find((m) => m.month === '2026-12')!;
+    const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2026-12');
+    expect(dec.income).toBe(summary.incomeCash);
+    expect(dec.expense).toBeCloseTo(summary.fixedTotal + summary.variableTotal, 2);
+  });
+
+  it('retorna os 12 meses do ano, de janeiro a dezembro', () => {
+    const months = monthlyIncomeExpenseForYear(seedBills(), [], seedExpenses(), seedIncomes(), 2026);
+    expect(months).toHaveLength(12);
+    expect(months[0].month).toBe('2026-01');
+    expect(months[11].month).toBe('2026-12');
+  });
+});
+
+describe('getAvailableYears', () => {
+  it('sempre inclui o ano âncora e um antes/depois', () => {
+    const years = getAvailableYears([], [], [], [], 2026);
+    expect(years).toEqual([2025, 2026, 2027]);
+  });
+
+  it('inclui anos fora da faixa quando há dado real neles (ex.: renda incerta a partir de 2027-01)', () => {
+    const years = getAvailableYears(seedBills(), [], seedExpenses(), seedIncomes(), 2026);
+    expect(years).toContain(2027);
   });
 });

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { MonthSwitcher } from '../components/month-switcher';
+import { PageMonthHeader } from '../components/year-month-nav';
 import { Button } from '../components/ui/button';
 import { Chip } from '../components/ui/chip';
 import { Skeleton } from '../components/ui/skeleton';
@@ -26,7 +26,7 @@ function todayIso(): string {
 }
 
 export function Expenses() {
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const { expenses, isLoading } = useFinanceBundle();
   const { create, update, remove } = useExpenseMutations();
 
@@ -68,13 +68,22 @@ export function Expenses() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
-        {showAll ? <h1 className="text-xl font-bold text-foreground">Gastos</h1> : <MonthSwitcher month={month} onChange={setMonth} />}
-        <Button type="button" size="sm" onClick={addRow}>
-          <Plus className="h-4 w-4" />
-          Novo gasto
-        </Button>
-      </div>
+      {showAll ? (
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-xl font-bold text-foreground">Gastos</h1>
+          <Button type="button" size="sm" onClick={addRow}>
+            <Plus className="h-4 w-4" />
+            Novo gasto
+          </Button>
+        </div>
+      ) : (
+        <PageMonthHeader>
+          <Button type="button" size="sm" onClick={addRow}>
+            <Plus className="h-4 w-4" />
+            Novo gasto
+          </Button>
+        </PageMonthHeader>
+      )}
 
       <div className="flex items-center justify-between">
         <Chip selected={showAll} onClick={() => setShowAll((v) => !v)}>

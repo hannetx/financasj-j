@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
-import { MonthSwitcher } from '../components/month-switcher';
+import { PageMonthHeader } from '../components/year-month-nav';
 import { Button } from '../components/ui/button';
 import { Chip } from '../components/ui/chip';
 import { Skeleton } from '../components/ui/skeleton';
@@ -23,7 +23,7 @@ function billToInput(bill: Bill): BillInput {
 }
 
 export function Bills() {
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const { bills, billEntries, isLoading } = useFinanceBundle();
   const { create, update, remove } = useBillMutations();
   const markEntry = useBillEntryMutation();
@@ -68,13 +68,12 @@ export function Bills() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-2">
-        <MonthSwitcher month={month} onChange={setMonth} />
+      <PageMonthHeader>
         <Button type="button" size="sm" onClick={addRow}>
           <Plus className="h-4 w-4" />
           Nova conta
         </Button>
-      </div>
+      </PageMonthHeader>
 
       <div className="flex gap-2 overflow-x-auto pb-1">
         {OWNER_FILTERS.map((f) => (

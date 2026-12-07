@@ -435,6 +435,78 @@ export function expensesByCategoryForMonth(
   return result;
 }
 
+/** Gastos variáveis por categoria, somados no ano inteiro (jan-dez). */
+export function expensesByCategoryForYear(
+  expenses: Expense[],
+  year: number,
+): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const e of expenses) {
+    if (!e.date.startsWith(`${year}-`)) continue;
+    result[e.category] = (result[e.category] ?? 0) + e.amount;
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Visão anual (dashboard)
+// ---------------------------------------------------------------------------
+
+export interface MonthlyIncomeExpense {
+  month: MonthKey;
+  income: number;
+  expense: number;
+}
+
+/**
+ * Renda em dinheiro e despesa total (contas fixas + gastos variáveis reais) de cada um
+ * dos 12 meses de um ano civil (janeiro a dezembro).
+ */
+export function monthlyIncomeExpenseForYear(
+  bills: Bill[],
+  entries: BillEntry[],
+  expenses: Expense[],
+  incomes: Income[],
+  year: number,
+  toggles: Record<string, boolean> = {},
+): MonthlyIncomeExpense[] {
+  const result: MonthlyIncomeExpense[] = [];
+  for (let m = 1; m <= 12; m++) {
+    const month = monthKeyOf(year, m);
+    const income = totalIncomeCashForMonth(incomes, month, toggles);
+    const expense = totalFixedForMonth(bills, entries, month) + totalVariableForMonth(expenses, month);
+    result.push({ month, income, expense });
+  }
+  return result;
+}
+
+/**
+ * Anos disponíveis para navegação: sempre inclui `anchorYear` (normalmente o ano atual)
+ * e um ano antes/depois dele, mais qualquer ano com dado real (gasto lançado, lançamento
+ * de conta, ou início/fim de renda/conta) fora dessa faixa.
+ */
+export function getAvailableYears(
+  bills: Bill[],
+  entries: BillEntry[],
+  expenses: Expense[],
+  incomes: Income[],
+  anchorYear: number,
+): number[] {
+  const years = new Set<number>([anchorYear - 1, anchorYear, anchorYear + 1]);
+
+  for (const e of expenses) years.add(Number(e.date.slice(0, 4)));
+  for (const entry of entries) years.add(splitMonthKey(entry.month).year);
+  for (const bill of bills) {
+    if (bill.endMonth) years.add(splitMonthKey(bill.endMonth).year);
+  }
+  for (const income of incomes) {
+    if (income.uncertainFrom) years.add(splitMonthKey(income.uncertainFrom).year);
+    if (income.endMonth) years.add(splitMonthKey(income.endMonth).year);
+  }
+
+  return [...years].sort((a, b) => a - b);
+}
+
 // ---------------------------------------------------------------------------
 // Fluxo de caixa do mês (Calendário)
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-import { MonthSwitcher } from '../components/month-switcher';
+import { PageMonthHeader } from '../components/year-month-nav';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useMonth } from '../context/MonthContext';
@@ -10,7 +10,7 @@ import type { Owner } from '../types/domain';
 const OWNERS: Owner[] = ['jo', 'joao', 'casal'];
 
 export function ByPerson() {
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const { bills, billEntries, incomes, isLoading } = useFinanceBundle();
 
   if (isLoading) {
@@ -30,7 +30,7 @@ export function ByPerson() {
 
   return (
     <div className="space-y-6">
-      <MonthSwitcher month={month} onChange={setMonth} />
+      <PageMonthHeader />
 
       <div className="grid gap-4 sm:grid-cols-3">
         {OWNERS.map((owner) => {

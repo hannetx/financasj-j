@@ -3,17 +3,15 @@ import { NavLink } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useQuickExpense } from '../../context/QuickExpenseContext';
-import { PRIMARY_NAV, SECONDARY_NAV } from './nav-items';
+import { YearMonthNav } from '../year-month-nav';
+import { ALL_SECTIONS_NAV } from './nav-items';
 
 export function Sidebar() {
   const { openDialog } = useQuickExpense();
 
-  const mainItems = PRIMARY_NAV.filter((i) => i.to !== '/mais');
-  const maisItem = PRIMARY_NAV.find((i) => i.to === '/mais')!;
-
   return (
     <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card px-4 py-6 md:flex">
-      <div className="mb-6 px-2">
+      <div className="mb-5 px-2">
         <p className="text-lg font-bold text-foreground">Finanças J&amp;J</p>
         <p className="text-sm text-muted-foreground">Jô &amp; João</p>
       </div>
@@ -21,26 +19,24 @@ export function Sidebar() {
       <button
         type="button"
         onClick={openDialog}
-        className="mb-6 flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
+        className="mb-5 flex h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90"
       >
         <Plus className="h-4 w-4" />
         Lançar gasto
       </button>
 
-      <nav className="flex flex-1 flex-col gap-1">
-        {mainItems.map((item) => (
-          <SidebarLink key={item.to} to={item.to} label={item.label} icon={item.icon} />
-        ))}
+      <YearMonthNav variant="sidebar" />
 
-        <p className="mt-5 px-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-          Mais detalhes
+      <div className="mt-5 flex flex-1 flex-col overflow-y-auto border-t border-border pt-4">
+        <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          Seções
         </p>
-        {SECONDARY_NAV.map((item) => (
-          <SidebarLink key={item.to} to={item.to} label={item.label} icon={item.icon} />
-        ))}
-      </nav>
-
-      <SidebarLink to={maisItem.to} label={maisItem.label} icon={maisItem.icon} />
+        <nav className="flex flex-col gap-0.5">
+          {ALL_SECTIONS_NAV.map((item) => (
+            <SidebarLink key={item.to} to={item.to} label={item.label} icon={item.icon} />
+          ))}
+        </nav>
+      </div>
     </aside>
   );
 }
@@ -57,14 +53,15 @@ function SidebarLink({
   return (
     <NavLink
       to={to}
+      end={to === '/'}
       className={({ isActive }) =>
         cn(
-          'flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
+          'flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground',
           isActive && 'bg-secondary text-secondary-foreground',
         )
       }
     >
-      <Icon className="h-5 w-5" />
+      <Icon className="h-4 w-4" />
       {label}
     </NavLink>
   );

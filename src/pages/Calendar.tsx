@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { MonthSwitcher } from '../components/month-switcher';
+import { PageMonthHeader } from '../components/year-month-nav';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useMonth } from '../context/MonthContext';
@@ -10,7 +10,7 @@ import { daysInMonth, formatBRL, getCashFlowEvents, splitMonthKey } from '../lib
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 export function Calendar() {
-  const { month, setMonth } = useMonth();
+  const { month } = useMonth();
   const { bills, billEntries, incomes, isLoading } = useFinanceBundle();
 
   const events = useMemo(
@@ -50,7 +50,7 @@ export function Calendar() {
 
   return (
     <div className="space-y-6">
-      <MonthSwitcher month={month} onChange={setMonth} />
+      <PageMonthHeader />
 
       <Card>
         <CardContent className="p-3 sm:p-4">

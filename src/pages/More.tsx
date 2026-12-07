@@ -1,10 +1,28 @@
 import { useRef } from 'react';
-import { Download, FileSpreadsheet, Moon, RotateCcw, Sun, Upload } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  Banknote,
+  ChevronRight,
+  Download,
+  FileSpreadsheet,
+  Moon,
+  Receipt,
+  RotateCcw,
+  Sun,
+  Upload,
+  Users,
+} from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
 import { useTheme } from '../context/ThemeContext';
 import { useData } from '../context/DataContext';
+
+const QUICK_LINKS = [
+  { to: '/rendas', label: 'Rendas', icon: Banknote },
+  { to: '/gastos', label: 'Gastos', icon: Receipt },
+  { to: '/por-pessoa', label: 'Por pessoa', icon: Users },
+];
 
 export function More() {
   const { theme, toggleTheme } = useTheme();
@@ -30,6 +48,24 @@ export function More() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-bold text-foreground">Mais</h1>
+
+      <Card className="md:hidden">
+        <CardContent className="divide-y divide-border p-0">
+          {QUICK_LINKS.map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex items-center justify-between gap-2 px-4 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent/50"
+            >
+              <span className="flex items-center gap-2.5">
+                <Icon className="h-4 w-4 text-muted-foreground" />
+                {label}
+              </span>
+              <ChevronRight className="h-4 w-4 text-muted-foreground" />
+            </Link>
+          ))}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

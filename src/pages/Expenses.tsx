@@ -1,17 +1,29 @@
 import { useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { MonthSwitcher } from '../components/month-switcher';
 import { Button } from '../components/ui/button';
 import { Chip } from '../components/ui/chip';
 import { Skeleton } from '../components/ui/skeleton';
 import { EmptyState } from '../components/ui/empty-state';
-import { ExpenseFormDialog } from '../components/expense-form-dialog';
+import { SheetInput, SheetSelect, SheetTable, SheetTd, SheetTh } from '../components/ui/sheet-cell';
 import { useExpenseMutations, useFinanceBundle } from '../hooks/useFinance';
 import { useMonth } from '../context/MonthContext';
 import { dateToMonthKey, formatBRL, totalVariableForMonth } from '../lib/finance';
 import { EXPENSE_CATEGORY_LABELS, OWNER_LABELS } from '../types/domain';
-import type { Expense } from '../types/domain';
-import type { ExpenseInput } from '../lib/api';
+import type { Expense, ExpenseCategory, Owner } from '../types/domain';
+import type { ExpenseInput } from '../context/DataContext';
+
+const CATEGORY_OPTIONS = Object.entries(EXPENSE_CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
+const OWNER_OPTIONS = Object.entries(OWNER_LABELS).map(([value, label]) => ({ value, label }));
+
+function expenseToInput(expense: Expense): ExpenseInput {
+  const { id: _id, ...rest } = expense;
+  return rest;
+}
+
+function todayIso(): string {
+  return new Date().toISOString().slice(0, 10);
+}
 
 export function Expenses() {
   const { month, setMonth } = useMonth();
@@ -19,30 +31,24 @@ export function Expenses() {
   const { create, update, remove } = useExpenseMutations();
 
   const [showAll, setShowAll] = useState(false);
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Expense | null>(null);
 
   const visible = useMemo(() => {
     const list = showAll ? expenses : expenses.filter((e) => dateToMonthKey(e.date) === month);
     return [...list].sort((a, b) => b.date.localeCompare(a.date));
   }, [expenses, showAll, month]);
 
-  function openCreate() {
-    setEditing(null);
-    setFormOpen(true);
+  function patchExpense(expense: Expense, patch: Partial<ExpenseInput>) {
+    update.mutate({ id: expense.id, input: { ...expenseToInput(expense), ...patch } });
   }
 
-  function openEdit(expense: Expense) {
-    setEditing(expense);
-    setFormOpen(true);
-  }
-
-  function handleSubmit(input: ExpenseInput) {
-    if (editing) {
-      update.mutate({ id: editing.id, input }, { onSuccess: () => setFormOpen(false) });
-    } else {
-      create.mutate(input, { onSuccess: () => setFormOpen(false) });
-    }
+  function addRow() {
+    create.mutate({
+      date: todayIso(),
+      description: 'Novo gasto',
+      category: 'outros',
+      amount: 0,
+      paidBy: 'casal',
+    });
   }
 
   function handleDelete(expense: Expense) {
@@ -55,9 +61,7 @@ export function Expenses() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
-        {Array.from({ length: 5 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full rounded-2xl" />
-        ))}
+        <Skeleton className="h-64 w-full rounded-2xl" />
       </div>
     );
   }
@@ -66,7 +70,7 @@ export function Expenses() {
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-2">
         {showAll ? <h1 className="text-xl font-bold text-foreground">Gastos</h1> : <MonthSwitcher month={month} onChange={setMonth} />}
-        <Button type="button" size="sm" onClick={openCreate}>
+        <Button type="button" size="sm" onClick={addRow}>
           <Plus className="h-4 w-4" />
           Novo gasto
         </Button>
@@ -88,63 +92,81 @@ export function Expenses() {
           title="Nenhum gasto por aqui"
           description="Lance os gastos do dia a dia para ver para onde o dinheiro está indo."
           action={
-            <Button type="button" size="sm" onClick={openCreate}>
+            <Button type="button" size="sm" onClick={addRow}>
               <Plus className="h-4 w-4" />
               Novo gasto
             </Button>
           }
         />
       ) : (
-        <ul className="divide-y divide-border rounded-2xl border border-border bg-card px-4">
-          {visible.map((expense) => (
-            <li key={expense.id} className="flex items-center justify-between gap-3 py-3">
-              <div className="min-w-0">
-                <p className="truncate font-medium text-foreground">{expense.description}</p>
-                <p className="text-xs text-muted-foreground">
-                  {formatDate(expense.date)} · {EXPENSE_CATEGORY_LABELS[expense.category]} ·{' '}
-                  {OWNER_LABELS[expense.paidBy]}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="tabular-nums-amount text-sm font-semibold text-foreground">
-                  {formatBRL(expense.amount)}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Editar gasto"
-                  onClick={() => openEdit(expense)}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label="Excluir gasto"
-                  onClick={() => handleDelete(expense)}
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <SheetTable>
+          <thead>
+            <tr>
+              <SheetTh>Data</SheetTh>
+              <SheetTh>Descrição</SheetTh>
+              <SheetTh>Categoria</SheetTh>
+              <SheetTh>Valor</SheetTh>
+              <SheetTh>Pago por</SheetTh>
+              <SheetTh className="text-right">Excluir</SheetTh>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((expense) => (
+              <tr key={expense.id}>
+                <SheetTd>
+                  <SheetInput
+                    type="date"
+                    className="w-36"
+                    value={expense.date}
+                    onChange={(e) => patchExpense(expense, { date: e.target.value })}
+                  />
+                </SheetTd>
+                <SheetTd className="min-w-[10rem]">
+                  <SheetInput
+                    value={expense.description}
+                    onChange={(e) => patchExpense(expense, { description: e.target.value })}
+                  />
+                </SheetTd>
+                <SheetTd>
+                  <SheetSelect
+                    value={expense.category}
+                    options={CATEGORY_OPTIONS}
+                    onChange={(e) => patchExpense(expense, { category: e.target.value as ExpenseCategory })}
+                  />
+                </SheetTd>
+                <SheetTd>
+                  <SheetInput
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className="w-28 text-right tabular-nums-amount"
+                    value={expense.amount}
+                    onChange={(e) => patchExpense(expense, { amount: Number(e.target.value) || 0 })}
+                  />
+                </SheetTd>
+                <SheetTd>
+                  <SheetSelect
+                    value={expense.paidBy}
+                    options={OWNER_OPTIONS}
+                    onChange={(e) => patchExpense(expense, { paidBy: e.target.value as Owner })}
+                  />
+                </SheetTd>
+                <SheetTd className="text-right">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Excluir gasto"
+                    onClick={() => handleDelete(expense)}
+                  >
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </SheetTd>
+              </tr>
+            ))}
+          </tbody>
+        </SheetTable>
       )}
-
-      <ExpenseFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        expense={editing}
-        onSubmit={handleSubmit}
-        isSaving={create.isPending || update.isPending}
-      />
     </div>
   );
-}
-
-function formatDate(iso: string): string {
-  const [, m, d] = iso.split('-');
-  return `${d}/${m}`;
 }

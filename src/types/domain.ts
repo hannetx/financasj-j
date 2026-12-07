@@ -28,7 +28,6 @@ export type MonthKey = string;
 
 export interface Bill {
   id: string;
-  householdId: string;
   name: string;
   category: BillCategory;
   owner: Owner;
@@ -48,7 +47,6 @@ export interface BillEntry {
 
 export interface Expense {
   id: string;
-  householdId: string;
   date: string; // 'YYYY-MM-DD'
   description: string;
   category: ExpenseCategory;
@@ -58,7 +56,6 @@ export interface Expense {
 
 export interface Income {
   id: string;
-  householdId: string;
   name: string;
   owner: Owner;
   amount: number;

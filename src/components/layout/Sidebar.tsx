@@ -3,12 +3,10 @@ import { NavLink } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { useQuickExpense } from '../../context/QuickExpenseContext';
-import { useAuth } from '../../context/AuthContext';
 import { PRIMARY_NAV, SECONDARY_NAV } from './nav-items';
 
 export function Sidebar() {
   const { openDialog } = useQuickExpense();
-  const { household } = useAuth();
 
   const mainItems = PRIMARY_NAV.filter((i) => i.to !== '/mais');
   const maisItem = PRIMARY_NAV.find((i) => i.to === '/mais')!;
@@ -17,7 +15,7 @@ export function Sidebar() {
     <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card px-4 py-6 md:flex">
       <div className="mb-6 px-2">
         <p className="text-lg font-bold text-foreground">Finanças J&amp;J</p>
-        <p className="text-sm text-muted-foreground">{household?.householdName ?? 'Nosso lar'}</p>
+        <p className="text-sm text-muted-foreground">Jô &amp; João</p>
       </div>
 
       <button

@@ -1,7 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
-import { RequireAuth } from './components/require-auth';
-import { Login } from './pages/Login';
 import { Dashboard } from './pages/Dashboard';
 import { Bills } from './pages/Bills';
 import { Calendar } from './pages/Calendar';
@@ -14,15 +12,7 @@ import { More } from './pages/More';
 export function App() {
   return (
     <Routes>
-      <Route path="/login" element={<Login />} />
-      <Route
-        path="/"
-        element={
-          <RequireAuth>
-            <AppLayout />
-          </RequireAuth>
-        }
-      >
+      <Route path="/" element={<AppLayout />}>
         <Route index element={<Dashboard />} />
         <Route path="contas" element={<Bills />} />
         <Route path="calendario" element={<Calendar />} />
@@ -32,7 +22,6 @@ export function App() {
         <Route path="gastos" element={<Expenses />} />
         <Route path="mais" element={<More />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

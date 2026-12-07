@@ -1,25 +1,30 @@
-import { useState, type FormEvent } from 'react';
-import { LogOut, Mail, Moon, Sun, Users, X } from 'lucide-react';
+import { useRef } from 'react';
+import { Download, FileSpreadsheet, Moon, RotateCcw, Sun, Upload } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
 import { Switch } from '../components/ui/switch';
-import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import { useInviteMutations, usePendingInvites } from '../hooks/useFinance';
+import { useData } from '../context/DataContext';
 
 export function More() {
-  const { session, household, signOut } = useAuth();
   const { theme, toggleTheme } = useTheme();
-  const { data: invites } = usePendingInvites();
-  const { create, cancel } = useInviteMutations();
-  const [email, setEmail] = useState('');
+  const { exportExcel, importExcel, resetToExample } = useData();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  function handleInvite(e: FormEvent) {
-    e.preventDefault();
-    if (!email.trim()) return;
-    create.mutate(email.trim(), { onSuccess: () => setEmail('') });
+  function handleImportClick() {
+    fileInputRef.current?.click();
+  }
+
+  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) await importExcel(file);
+  }
+
+  function handleReset() {
+    if (window.confirm('Isso substitui todos os dados atuais pelos dados de exemplo. Continuar?')) {
+      resetToExample();
+    }
   }
 
   return (
@@ -28,68 +33,34 @@ export function More() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Conta</CardTitle>
-          <CardDescription>{session?.user.email}</CardDescription>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <p className="text-sm text-muted-foreground">
-            Casa: <span className="font-medium text-foreground">{household?.householdName ?? 'Nosso lar'}</span>
-          </p>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Users className="h-4 w-4" /> Convidar parceiro
+            <FileSpreadsheet className="h-4 w-4" /> Seus dados
           </CardTitle>
           <CardDescription>
-            Envie um convite por e-mail. Quando essa pessoa criar a conta com esse e-mail, ela
-            entra automaticamente na mesma casa financeira, com os mesmos dados.
+            Tudo fica salvo neste navegador, neste aparelho. Para continuar em outro celular ou
+            computador — ou só para ter uma cópia de segurança — exporte um arquivo Excel e
+            importe-o no outro lugar.
           </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4 pt-0">
-          <form onSubmit={handleInvite} className="flex gap-2">
-            <div className="flex-1 space-y-1.5">
-              <Label htmlFor="invite-email" className="sr-only">
-                E-mail do parceiro
-              </Label>
-              <Input
-                id="invite-email"
-                type="email"
-                placeholder="parceiro@exemplo.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            <Button type="submit" disabled={create.isPending}>
-              <Mail className="h-4 w-4" />
-              Convidar
-            </Button>
-          </form>
-
-          {invites && invites.length > 0 && (
-            <ul className="space-y-2">
-              {invites.map((invite) => (
-                <li
-                  key={invite.id}
-                  className="flex items-center justify-between rounded-xl border border-border px-3.5 py-2.5 text-sm"
-                >
-                  <span className="text-foreground">{invite.email}</span>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Cancelar convite"
-                    onClick={() => cancel.mutate(invite.id)}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
+        <CardContent className="space-y-3 pt-0">
+          <Button type="button" variant="outline" className="w-full" onClick={exportExcel}>
+            <Download className="h-4 w-4" />
+            Exportar para Excel (.xlsx)
+          </Button>
+          <Button type="button" variant="outline" className="w-full" onClick={handleImportClick}>
+            <Upload className="h-4 w-4" />
+            Importar de um Excel (.xlsx)
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={handleFileSelected}
+          />
+          <p className="text-xs text-muted-foreground">
+            Importar substitui todos os dados atuais pelos dados do arquivo escolhido.
+          </p>
         </CardContent>
       </Card>
 
@@ -111,9 +82,9 @@ export function More() {
         </CardContent>
       </Card>
 
-      <Button type="button" variant="outline" className="w-full" onClick={() => signOut()}>
-        <LogOut className="h-4 w-4" />
-        Sair
+      <Button type="button" variant="ghost" className="w-full text-muted-foreground" onClick={handleReset}>
+        <RotateCcw className="h-4 w-4" />
+        Restaurar dados de exemplo
       </Button>
     </div>
   );

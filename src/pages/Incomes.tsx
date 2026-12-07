@@ -1,42 +1,43 @@
-import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
-import { Badge } from '../components/ui/badge';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { EmptyState } from '../components/ui/empty-state';
-import { IncomeFormDialog } from '../components/income-form-dialog';
+import { SheetCheckbox, SheetInput, SheetSelect, SheetTable, SheetTd, SheetTh } from '../components/ui/sheet-cell';
 import { useFinanceBundle, useIncomeMutations } from '../hooks/useFinance';
-import { formatBRL } from '../lib/finance';
 import { INCOME_KIND_LABELS, OWNER_LABELS } from '../types/domain';
-import type { Income } from '../types/domain';
-import type { IncomeInput } from '../lib/api';
+import type { Income, IncomeKind, Owner } from '../types/domain';
+import type { IncomeInput } from '../context/DataContext';
+
+const KIND_OPTIONS = Object.entries(INCOME_KIND_LABELS).map(([value, label]) => ({ value, label }));
+const OWNER_OPTIONS = Object.entries(OWNER_LABELS).map(([value, label]) => ({ value, label }));
+
+function incomeToInput(income: Income): IncomeInput {
+  const { id: _id, ...rest } = income;
+  return rest;
+}
 
 export function Incomes() {
   const { incomes, isLoading } = useFinanceBundle();
   const { create, update, remove } = useIncomeMutations();
-  const [formOpen, setFormOpen] = useState(false);
-  const [editing, setEditing] = useState<Income | null>(null);
 
   const cashIncomes = incomes.filter((i) => !i.isBenefit);
   const benefitIncomes = incomes.filter((i) => i.isBenefit);
 
-  function openCreate() {
-    setEditing(null);
-    setFormOpen(true);
+  function patchIncome(income: Income, patch: Partial<IncomeInput>) {
+    update.mutate({ id: income.id, input: { ...incomeToInput(income), ...patch } });
   }
 
-  function openEdit(income: Income) {
-    setEditing(income);
-    setFormOpen(true);
-  }
-
-  function handleSubmit(input: IncomeInput) {
-    if (editing) {
-      update.mutate({ id: editing.id, input }, { onSuccess: () => setFormOpen(false) });
-    } else {
-      create.mutate(input, { onSuccess: () => setFormOpen(false) });
-    }
+  function addRow(isBenefit: boolean) {
+    create.mutate({
+      name: isBenefit ? 'Novo benefício' : 'Nova renda',
+      owner: 'casal',
+      amount: 0,
+      day: 1,
+      kind: 'fixa',
+      uncertainFrom: null,
+      endMonth: null,
+      isBenefit,
+    });
   }
 
   function handleDelete(income: Income) {
@@ -49,9 +50,7 @@ export function Incomes() {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
-        {Array.from({ length: 4 }).map((_, i) => (
-          <Skeleton key={i} className="h-16 w-full rounded-2xl" />
-        ))}
+        <Skeleton className="h-48 w-full rounded-2xl" />
       </div>
     );
   }
@@ -60,87 +59,145 @@ export function Incomes() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-foreground">Rendas</h1>
-        <Button type="button" size="sm" onClick={openCreate}>
-          <Plus className="h-4 w-4" />
-          Nova renda
-        </Button>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Em dinheiro</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">
-          {cashIncomes.length === 0 ? (
-            <EmptyState title="Nenhuma renda em dinheiro cadastrada" />
-          ) : (
-            <ul className="divide-y divide-border">
-              {cashIncomes.map((income) => (
-                <IncomeRow key={income.id} income={income} onEdit={() => openEdit(income)} onDelete={() => handleDelete(income)} />
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-sm font-semibold text-muted-foreground">Em dinheiro</h2>
+          <Button type="button" size="sm" variant="outline" onClick={() => addRow(false)}>
+            <Plus className="h-4 w-4" />
+            Nova renda
+          </Button>
+        </div>
+        {cashIncomes.length === 0 ? (
+          <EmptyState title="Nenhuma renda em dinheiro cadastrada" />
+        ) : (
+          <IncomeSheet incomes={cashIncomes} onPatch={patchIncome} onDelete={handleDelete} />
+        )}
+      </section>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Benefícios</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">
-          {benefitIncomes.length === 0 ? (
-            <EmptyState title="Nenhum benefício cadastrado" />
-          ) : (
-            <ul className="divide-y divide-border">
-              {benefitIncomes.map((income) => (
-                <IncomeRow key={income.id} income={income} onEdit={() => openEdit(income)} onDelete={() => handleDelete(income)} />
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <IncomeFormDialog
-        open={formOpen}
-        onOpenChange={setFormOpen}
-        income={editing}
-        onSubmit={handleSubmit}
-        isSaving={create.isPending || update.isPending}
-      />
+      <section className="space-y-2">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-sm font-semibold text-muted-foreground">Benefícios</h2>
+          <Button type="button" size="sm" variant="outline" onClick={() => addRow(true)}>
+            <Plus className="h-4 w-4" />
+            Novo benefício
+          </Button>
+        </div>
+        {benefitIncomes.length === 0 ? (
+          <EmptyState title="Nenhum benefício cadastrado" />
+        ) : (
+          <IncomeSheet incomes={benefitIncomes} onPatch={patchIncome} onDelete={handleDelete} />
+        )}
+      </section>
     </div>
   );
 }
 
-function IncomeRow({
-  income,
-  onEdit,
+function IncomeSheet({
+  incomes,
+  onPatch,
   onDelete,
 }: {
-  income: Income;
-  onEdit: () => void;
-  onDelete: () => void;
+  incomes: Income[];
+  onPatch: (income: Income, patch: Partial<IncomeInput>) => void;
+  onDelete: (income: Income) => void;
 }) {
   return (
-    <li className="flex items-center justify-between gap-3 py-3">
-      <div className="min-w-0">
-        <p className="truncate font-medium text-foreground">{income.name}</p>
-        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-          {OWNER_LABELS[income.owner]} · dia {income.day}
-          <Badge variant="outline">{INCOME_KIND_LABELS[income.kind]}</Badge>
-          {income.endMonth && <span>· até {income.endMonth}</span>}
-        </p>
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="tabular-nums-amount text-sm font-semibold text-foreground">
-          {formatBRL(income.amount)}
-        </span>
-        <Button type="button" variant="ghost" size="icon" aria-label="Editar renda" onClick={onEdit}>
-          <Pencil className="h-4 w-4" />
-        </Button>
-        <Button type="button" variant="ghost" size="icon" aria-label="Excluir renda" onClick={onDelete}>
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
-      </div>
-    </li>
+    <SheetTable>
+      <thead>
+        <tr>
+          <SheetTh>Nome</SheetTh>
+          <SheetTh>Responsável</SheetTh>
+          <SheetTh>Valor</SheetTh>
+          <SheetTh>Dia</SheetTh>
+          <SheetTh>Tipo</SheetTh>
+          <SheetTh>Incerta desde</SheetTh>
+          <SheetTh>Até</SheetTh>
+          <SheetTh>Benefício</SheetTh>
+          <SheetTh className="text-right">Excluir</SheetTh>
+        </tr>
+      </thead>
+      <tbody>
+        {incomes.map((income) => (
+          <tr key={income.id}>
+            <SheetTd className="min-w-[10rem]">
+              <SheetInput
+                value={income.name}
+                onChange={(e) => onPatch(income, { name: e.target.value })}
+              />
+            </SheetTd>
+            <SheetTd>
+              <SheetSelect
+                value={income.owner}
+                options={OWNER_OPTIONS}
+                onChange={(e) => onPatch(income, { owner: e.target.value as Owner })}
+              />
+            </SheetTd>
+            <SheetTd>
+              <SheetInput
+                type="number"
+                min={0}
+                step="0.01"
+                className="w-28 text-right tabular-nums-amount"
+                value={income.amount}
+                onChange={(e) => onPatch(income, { amount: Number(e.target.value) || 0 })}
+              />
+            </SheetTd>
+            <SheetTd>
+              <SheetInput
+                type="number"
+                min={1}
+                max={31}
+                className="w-16 text-right tabular-nums-amount"
+                value={income.day}
+                onChange={(e) => onPatch(income, { day: Number(e.target.value) || 1 })}
+              />
+            </SheetTd>
+            <SheetTd>
+              <SheetSelect
+                value={income.kind}
+                options={KIND_OPTIONS}
+                onChange={(e) => onPatch(income, { kind: e.target.value as IncomeKind })}
+              />
+            </SheetTd>
+            <SheetTd>
+              <SheetInput
+                type="month"
+                className="w-32"
+                disabled={income.kind !== 'incerta'}
+                value={income.uncertainFrom ?? ''}
+                onChange={(e) => onPatch(income, { uncertainFrom: e.target.value || null })}
+              />
+            </SheetTd>
+            <SheetTd>
+              <SheetInput
+                type="month"
+                className="w-32"
+                value={income.endMonth ?? ''}
+                onChange={(e) => onPatch(income, { endMonth: e.target.value || null })}
+              />
+            </SheetTd>
+            <SheetTd className="text-center">
+              <SheetCheckbox
+                checked={income.isBenefit}
+                onChange={(e) => onPatch(income, { isBenefit: e.target.checked })}
+              />
+            </SheetTd>
+            <SheetTd className="text-right">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label="Excluir renda"
+                onClick={() => onDelete(income)}
+              >
+                <Trash2 className="h-4 w-4 text-destructive" />
+              </Button>
+            </SheetTd>
+          </tr>
+        ))}
+      </tbody>
+    </SheetTable>
   );
 }

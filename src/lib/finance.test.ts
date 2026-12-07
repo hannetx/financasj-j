@@ -11,7 +11,7 @@ import {
 // ---------------------------------------------------------------------------
 
 function seedBills(): Bill[] {
-  const base = { householdId: 'h1', active: true, endMonth: null as string | null };
+  const base = { active: true, endMonth: null as string | null };
   return [
     { id: 'b1', ...base, name: 'Tia Lídia (cartão)', category: 'cartoes', owner: 'casal', dueDay: 5, expectedAmount: 496.12 },
     { id: 'b2', ...base, name: 'Faculdade Jô', category: 'educacao', owner: 'jo', dueDay: 6, expectedAmount: 172.20 },
@@ -34,7 +34,7 @@ function seedBills(): Bill[] {
 }
 
 function seedIncomes(): Income[] {
-  const base = { householdId: 'h1' };
+  const base = {};
   return [
     { id: 'i1', ...base, name: 'Salário João (parte 1)', owner: 'joao', amount: 2000, day: 5, kind: 'fixa', isBenefit: false },
     { id: 'i2', ...base, name: 'Salário João (parte 2)', owner: 'joao', amount: 1600, day: 20, kind: 'fixa', isBenefit: false },
@@ -49,8 +49,8 @@ function seedIncomes(): Income[] {
 
 function seedExpenses(): Expense[] {
   return [
-    { id: 'e1', householdId: 'h1', date: '2026-12-02', description: 'Mercado do mês', category: 'mercado', amount: 600, paidBy: 'casal' },
-    { id: 'e2', householdId: 'h1', date: '2026-12-03', description: 'Açougue do mês', category: 'acougue', amount: 320, paidBy: 'casal' },
+    { id: 'e1', date: '2026-12-02', description: 'Mercado do mês', category: 'mercado', amount: 600, paidBy: 'casal' },
+    { id: 'e2', date: '2026-12-03', description: 'Açougue do mês', category: 'acougue', amount: 320, paidBy: 'casal' },
   ];
 }
 
@@ -120,7 +120,6 @@ describe('getUpcomingBills', () => {
     const bills: Bill[] = [
       {
         id: 'x1',
-        householdId: 'h1',
         name: 'Conta de teste',
         category: 'outros',
         owner: 'casal',
@@ -142,7 +141,6 @@ describe('getUpcomingBills', () => {
     const bills: Bill[] = [
       {
         id: 'x2',
-        householdId: 'h1',
         name: 'Conta de teste 2',
         category: 'outros',
         owner: 'casal',

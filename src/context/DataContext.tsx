@@ -169,7 +169,64 @@ function downloadBlob(content: BlobPart, filename: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-export type CsvTable = 'contas' | 'rendas' | 'gastos';
+const UNIFIED_CSV_HEADERS = [
+  'tabela',
+  'id',
+  'nome',
+  'categoria',
+  'responsavel',
+  'dia',
+  'valor_previsto',
+  'ativa',
+  'ate',
+  'conta_id',
+  'mes',
+  'status',
+  'valor',
+  'tipo',
+  'incerta_desde',
+  'beneficio',
+  'data',
+  'descricao',
+  'pago_por',
+] as const;
+
+type UnifiedRow = Record<(typeof UNIFIED_CSV_HEADERS)[number], string | number | boolean>;
+
+function blankUnifiedRow(tabela: string): UnifiedRow {
+  const row = {} as UnifiedRow;
+  for (const key of UNIFIED_CSV_HEADERS) row[key] = '';
+  row.tabela = tabela;
+  return row;
+}
+
+function toUnifiedRows(
+  bills: Bill[],
+  billEntries: BillEntry[],
+  incomes: Income[],
+  expenses: Expense[],
+): UnifiedRow[] {
+  return [
+    ...billsToRows(bills).map((r) => ({ ...blankUnifiedRow('conta'), ...r })),
+    ...billEntriesToRows(billEntries).map((r) => ({ ...blankUnifiedRow('lancamento'), ...r })),
+    ...incomesToRows(incomes).map((r) => ({ ...blankUnifiedRow('renda'), ...r })),
+    ...expensesToRows(expenses).map((r) => ({ ...blankUnifiedRow('gasto'), ...r })),
+  ];
+}
+
+function fromUnifiedRows(rows: Row[]) {
+  const norm = (v: Row[string]) => String(v ?? '').trim().toLowerCase();
+  const contas = rows.filter((r) => norm(r.tabela) === 'conta');
+  const lancamentos = rows.filter((r) => norm(r.tabela) === 'lancamento');
+  const rendas = rows.filter((r) => norm(r.tabela) === 'renda');
+  const gastos = rows.filter((r) => norm(r.tabela) === 'gasto');
+  return {
+    bills: rowsToBills(contas),
+    billEntries: rowsToBillEntries(lancamentos),
+    incomes: rowsToIncomes(rendas),
+    expenses: rowsToExpenses(gastos),
+  };
+}
 
 interface DataContextValue {
   bills: Bill[];
@@ -197,9 +254,9 @@ interface DataContextValue {
   deleteIncome: (id: string) => void;
 
   exportExcel: () => void;
-  exportCsv: (table: CsvTable) => void;
+  exportCsv: () => void;
   importExcel: (file: File) => Promise<void>;
-  importCsv: (table: CsvTable, file: File) => Promise<void>;
+  importCsv: (file: File) => Promise<void>;
   resetToExample: () => void;
 }
 
@@ -312,17 +369,13 @@ export function DataProvider({ children }: { children: ReactNode }) {
     toast.success('Arquivo Excel exportado.');
   }, []);
 
-  const exportCsv = useCallback((table: CsvTable) => {
+  const exportCsv = useCallback(() => {
     setData((prev) => {
       const today = new Date().toISOString().slice(0, 10);
-      const rows =
-        table === 'contas'
-          ? billsToRows(prev.bills)
-          : table === 'rendas'
-            ? incomesToRows(prev.incomes)
-            : expensesToRows(prev.expenses);
-      const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows));
-      downloadBlob(csv, `financas-jj-${table}-${today}.csv`, 'text/csv;charset=utf-8;');
+      const rows = toUnifiedRows(prev.bills, prev.billEntries, prev.incomes, prev.expenses);
+      const sheet = XLSX.utils.json_to_sheet(rows, { header: [...UNIFIED_CSV_HEADERS] });
+      const csv = XLSX.utils.sheet_to_csv(sheet);
+      downloadBlob(csv, `financas-jj-${today}.csv`, 'text/csv;charset=utf-8;');
       return prev;
     });
     toast.success('Arquivo CSV exportado.');
@@ -353,19 +406,19 @@ export function DataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const importCsv = useCallback(async (table: CsvTable, file: File) => {
+  const importCsv = useCallback(async (file: File) => {
     try {
       const text = await file.text();
       const wb = XLSX.read(text, { type: 'string', raw: true });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       if (!sheet) throw new Error('CSV vazio.');
       const rows = XLSX.utils.sheet_to_json<Row>(sheet);
+      if (!rows.some((r) => r.tabela)) {
+        throw new Error('Coluna "tabela" não encontrada.');
+      }
 
-      setData((prev) => {
-        if (table === 'contas') return { ...prev, bills: rowsToBills(rows) };
-        if (table === 'rendas') return { ...prev, incomes: rowsToIncomes(rows) };
-        return { ...prev, expenses: rowsToExpenses(rows) };
-      });
+      const { bills, billEntries, incomes, expenses } = fromUnifiedRows(rows);
+      setData({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses });
       toast.success('Dados importados do CSV.');
     } catch {
       toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');

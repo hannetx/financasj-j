@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Banknote,
@@ -18,7 +18,6 @@ import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
 import { useTheme } from '../context/ThemeContext';
 import { useData } from '../context/DataContext';
-import type { CsvTable } from '../context/DataContext';
 
 const QUICK_LINKS = [
   { to: '/rendas', label: 'Rendas', icon: Banknote },
@@ -26,39 +25,22 @@ const QUICK_LINKS = [
   { to: '/por-pessoa', label: 'Por pessoa', icon: Users },
 ];
 
-const CSV_TABLES: { value: CsvTable; label: string }[] = [
-  { value: 'contas', label: 'Contas' },
-  { value: 'rendas', label: 'Rendas' },
-  { value: 'gastos', label: 'Gastos' },
-];
-
 export function More() {
   const { theme, toggleTheme } = useTheme();
   const { exportExcel, exportCsv, importExcel, importCsv, resetToExample } = useData();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const excelInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
-  const [csvImportTable, setCsvImportTable] = useState<CsvTable | null>(null);
 
-  function handleImportClick() {
-    fileInputRef.current?.click();
-  }
-
-  async function handleFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleExcelFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (file) await importExcel(file);
   }
 
-  function handleCsvImportClick(table: CsvTable) {
-    setCsvImportTable(table);
-    csvInputRef.current?.click();
-  }
-
   async function handleCsvFileSelected(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file && csvImportTable) await importCsv(csvImportTable, file);
-    setCsvImportTable(null);
+    if (file) await importCsv(file);
   }
 
   function handleReset() {
@@ -96,8 +78,8 @@ export function More() {
           </CardTitle>
           <CardDescription>
             Tudo fica salvo neste navegador, neste aparelho. Para continuar em outro celular ou
-            computador — ou só para ter uma cópia de segurança — exporte um arquivo Excel e
-            importe-o no outro lugar.
+            computador — ou só para ter uma cópia de segurança — exporte um arquivo e importe-o no
+            outro lugar.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 pt-0">
@@ -105,16 +87,21 @@ export function More() {
             <Download className="h-4 w-4" />
             Exportar para Excel (.xlsx)
           </Button>
-          <Button type="button" variant="outline" className="w-full" onClick={handleImportClick}>
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={() => excelInputRef.current?.click()}
+          >
             <Upload className="h-4 w-4" />
             Importar de um Excel (.xlsx)
           </Button>
           <input
-            ref={fileInputRef}
+            ref={excelInputRef}
             type="file"
             accept=".xlsx,.xls"
             className="hidden"
-            onChange={handleFileSelected}
+            onChange={handleExcelFileSelected}
           />
           <p className="text-xs text-muted-foreground">
             Importar substitui todos os dados atuais pelos dados do arquivo escolhido.
@@ -125,32 +112,21 @@ export function More() {
               <FileText className="h-3.5 w-3.5" />
               Prefere CSV? (ex.: Excel Online ou Google Sheets)
             </p>
-            <div className="space-y-2">
-              {CSV_TABLES.map(({ value, label }) => (
-                <div key={value} className="flex items-center gap-2">
-                  <span className="w-16 shrink-0 text-sm text-foreground">{label}</span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => exportCsv(value)}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Exportar
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleCsvImportClick(value)}
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    Importar
-                  </Button>
-                </div>
-              ))}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" className="flex-1" onClick={exportCsv}>
+                <Download className="h-3.5 w-3.5" />
+                Exportar CSV
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="flex-1"
+                onClick={() => csvInputRef.current?.click()}
+              >
+                <Upload className="h-3.5 w-3.5" />
+                Importar CSV
+              </Button>
             </div>
             <input
               ref={csvInputRef}
@@ -160,8 +136,9 @@ export function More() {
               onChange={handleCsvFileSelected}
             />
             <p className="mt-2 text-xs text-muted-foreground">
-              Importar um .csv substitui só os dados dessa tabela — as outras continuam como
-              estavam.
+              Um único .csv com Contas, Rendas e Gastos juntos (uma coluna "tabela" diz o que é
+              cada linha). Dá pra abrir e editar no Excel Online ou Google Sheets. Importar
+              substitui todos os dados atuais pelos dados do arquivo.
             </p>
           </div>
         </CardContent>

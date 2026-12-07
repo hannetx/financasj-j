@@ -58,6 +58,66 @@ export type BillInput = Omit<Bill, 'id'>;
 export type ExpenseInput = Omit<Expense, 'id'>;
 export type IncomeInput = Omit<Income, 'id'>;
 
+function billsToRows(bills: Bill[]) {
+  return bills.map((b) => ({
+    id: b.id,
+    nome: b.name,
+    categoria: b.category,
+    responsavel: b.owner,
+    dia: b.dueDay,
+    valor_previsto: b.expectedAmount,
+    ativa: b.active,
+    ate: b.endMonth ?? '',
+  }));
+}
+
+function billEntriesToRows(entries: BillEntry[]) {
+  return entries.map((e) => ({
+    id: e.id,
+    conta_id: e.billId,
+    mes: e.month,
+    valor: e.amount,
+    status: e.status,
+  }));
+}
+
+function incomesToRows(incomes: Income[]) {
+  return incomes.map((i) => ({
+    id: i.id,
+    nome: i.name,
+    responsavel: i.owner,
+    valor: i.amount,
+    dia: i.day,
+    tipo: i.kind,
+    incerta_desde: i.uncertainFrom ?? '',
+    ate: i.endMonth ?? '',
+    beneficio: i.isBenefit,
+  }));
+}
+
+function expensesToRows(expenses: Expense[]) {
+  return expenses.map((e) => ({
+    id: e.id,
+    data: e.date,
+    descricao: e.description,
+    categoria: e.category,
+    valor: e.amount,
+    pago_por: e.paidBy,
+  }));
+}
+
+function downloadBlob(content: BlobPart, filename: string, type: string) {
+  const blob = new Blob([content], { type });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+export type CsvTable = 'contas' | 'rendas' | 'gastos';
+
 interface DataContextValue {
   bills: Bill[];
   billEntries: BillEntry[];
@@ -84,6 +144,7 @@ interface DataContextValue {
   deleteIncome: (id: string) => void;
 
   exportExcel: () => void;
+  exportCsv: (table: CsvTable) => void;
   importExcel: (file: File) => Promise<void>;
   resetToExample: () => void;
 }
@@ -181,76 +242,36 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const exportExcel = useCallback(() => {
     setData((prev) => {
       const wb = XLSX.utils.book_new();
-
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billsToRows(prev.bills)), 'Contas');
       XLSX.utils.book_append_sheet(
         wb,
-        XLSX.utils.json_to_sheet(
-          prev.bills.map((b) => ({
-            id: b.id,
-            nome: b.name,
-            categoria: b.category,
-            responsavel: b.owner,
-            dia: b.dueDay,
-            valor_previsto: b.expectedAmount,
-            ativa: b.active,
-            ate: b.endMonth ?? '',
-          })),
-        ),
-        'Contas',
-      );
-
-      XLSX.utils.book_append_sheet(
-        wb,
-        XLSX.utils.json_to_sheet(
-          prev.billEntries.map((e) => ({
-            id: e.id,
-            conta_id: e.billId,
-            mes: e.month,
-            valor: e.amount,
-            status: e.status,
-          })),
-        ),
+        XLSX.utils.json_to_sheet(billEntriesToRows(prev.billEntries)),
         'LancamentosContas',
       );
-
-      XLSX.utils.book_append_sheet(
-        wb,
-        XLSX.utils.json_to_sheet(
-          prev.incomes.map((i) => ({
-            id: i.id,
-            nome: i.name,
-            responsavel: i.owner,
-            valor: i.amount,
-            dia: i.day,
-            tipo: i.kind,
-            incerta_desde: i.uncertainFrom ?? '',
-            ate: i.endMonth ?? '',
-            beneficio: i.isBenefit,
-          })),
-        ),
-        'Rendas',
-      );
-
-      XLSX.utils.book_append_sheet(
-        wb,
-        XLSX.utils.json_to_sheet(
-          prev.expenses.map((e) => ({
-            id: e.id,
-            data: e.date,
-            descricao: e.description,
-            categoria: e.category,
-            valor: e.amount,
-            pago_por: e.paidBy,
-          })),
-        ),
-        'Gastos',
-      );
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(incomesToRows(prev.incomes)), 'Rendas');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expensesToRows(prev.expenses)), 'Gastos');
 
       const today = new Date().toISOString().slice(0, 10);
       XLSX.writeFile(wb, `financas-jj-${today}.xlsx`);
       return prev;
     });
     toast.success('Arquivo Excel exportado.');
+  }, []);
+
+  const exportCsv = useCallback((table: CsvTable) => {
+    setData((prev) => {
+      const today = new Date().toISOString().slice(0, 10);
+      const rows =
+        table === 'contas'
+          ? billsToRows(prev.bills)
+          : table === 'rendas'
+            ? incomesToRows(prev.incomes)
+            : expensesToRows(prev.expenses);
+      const csv = XLSX.utils.sheet_to_csv(XLSX.utils.json_to_sheet(rows));
+      downloadBlob(csv, `financas-jj-${table}-${today}.csv`, 'text/csv;charset=utf-8;');
+      return prev;
+    });
+    toast.success('Arquivo CSV exportado.');
   }, []);
 
   const importExcel = useCallback(async (file: File) => {
@@ -342,6 +363,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateIncome,
       deleteIncome,
       exportExcel,
+      exportCsv,
       importExcel,
       resetToExample,
     }),
@@ -358,6 +380,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       updateIncome,
       deleteIncome,
       exportExcel,
+      exportCsv,
       importExcel,
       resetToExample,
     ],

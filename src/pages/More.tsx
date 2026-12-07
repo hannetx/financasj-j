@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Download,
   FileSpreadsheet,
+  FileText,
   Moon,
   Receipt,
   RotateCcw,
@@ -17,6 +18,7 @@ import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
 import { useTheme } from '../context/ThemeContext';
 import { useData } from '../context/DataContext';
+import type { CsvTable } from '../context/DataContext';
 
 const QUICK_LINKS = [
   { to: '/rendas', label: 'Rendas', icon: Banknote },
@@ -24,9 +26,15 @@ const QUICK_LINKS = [
   { to: '/por-pessoa', label: 'Por pessoa', icon: Users },
 ];
 
+const CSV_TABLES: { value: CsvTable; label: string }[] = [
+  { value: 'contas', label: 'Contas' },
+  { value: 'rendas', label: 'Rendas' },
+  { value: 'gastos', label: 'Gastos' },
+];
+
 export function More() {
   const { theme, toggleTheme } = useTheme();
-  const { exportExcel, importExcel, resetToExample } = useData();
+  const { exportExcel, exportCsv, importExcel, resetToExample } = useData();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function handleImportClick() {
@@ -97,6 +105,30 @@ export function More() {
           <p className="text-xs text-muted-foreground">
             Importar substitui todos os dados atuais pelos dados do arquivo escolhido.
           </p>
+
+          <div className="border-t border-border pt-3">
+            <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <FileText className="h-3.5 w-3.5" />
+              Prefere CSV? (ex.: para importar no Excel Online ou Google Sheets)
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {CSV_TABLES.map(({ value, label }) => (
+                <Button
+                  key={value}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => exportCsv(value)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Cada botão baixa um .csv dessa tabela. É só para visualizar/editar fora do app — a
+              importação de volta só funciona pelo Excel (.xlsx) acima.
+            </p>
+          </div>
         </CardContent>
       </Card>
 

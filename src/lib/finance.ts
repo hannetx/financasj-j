@@ -1,0 +1,508 @@
+// Funções puras de cálculo financeiro. Sem efeitos colaterais, sem I/O.
+// Datas de mês (`MonthKey`) são sempre strings 'YYYY-MM'.
+
+import type {
+  Bill,
+  BillEntry,
+  Expense,
+  Income,
+  MonthKey,
+  Owner,
+} from '../types/domain';
+
+// ---------------------------------------------------------------------------
+// Utilidades de mês e data
+// ---------------------------------------------------------------------------
+
+/** Retorna o MonthKey ('YYYY-MM') de uma data ISO ('YYYY-MM-DD') ou Date. */
+export function dateToMonthKey(date: string | Date): MonthKey {
+  if (typeof date === 'string') return date.slice(0, 7);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  return `${y}-${m}`;
+}
+
+export function monthKeyOf(year: number, month1to12: number): MonthKey {
+  return `${year}-${String(month1to12).padStart(2, '0')}`;
+}
+
+export function splitMonthKey(month: MonthKey): { year: number; month: number } {
+  const [y, m] = month.split('-').map(Number);
+  return { year: y, month: m };
+}
+
+/** Número de dias do mês informado. */
+export function daysInMonth(month: MonthKey): number {
+  const { year, month: m } = splitMonthKey(month);
+  return new Date(year, m, 0).getDate();
+}
+
+/** Soma (ou subtrai) meses a um MonthKey. */
+export function addMonths(month: MonthKey, delta: number): MonthKey {
+  const { year, month: m } = splitMonthKey(month);
+  const total = year * 12 + (m - 1) + delta;
+  const newYear = Math.floor(total / 12);
+  const newMonth = (total % 12) + 1;
+  return monthKeyOf(newYear, newMonth);
+}
+
+/** Dia de vencimento efetivo no mês: se o dia não existe (ex.: 31 em fev), cai no último dia do mês. */
+export function effectiveDueDay(dueDay: number, month: MonthKey): number {
+  return Math.min(dueDay, daysInMonth(month));
+}
+
+/** Data (ISO 'YYYY-MM-DD') de vencimento de um dia no mês, já ajustada. */
+export function dueDateInMonth(dueDay: number, month: MonthKey): string {
+  const day = effectiveDueDay(dueDay, month);
+  return `${month}-${String(day).padStart(2, '0')}`;
+}
+
+export function currentMonthKey(): MonthKey {
+  return dateToMonthKey(new Date());
+}
+
+export function compareMonthKeys(a: MonthKey, b: MonthKey): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Diferença em dias entre duas datas ISO 'YYYY-MM-DD' (b - a). */
+export function diffInDays(a: string, b: string): number {
+  const da = new Date(a + 'T00:00:00');
+  const db = new Date(b + 'T00:00:00');
+  return Math.round((db.getTime() - da.getTime()) / 86400000);
+}
+
+export function formatMonthLabel(month: MonthKey): string {
+  const { year, month: m } = splitMonthKey(month);
+  const nomes = [
+    'janeiro',
+    'fevereiro',
+    'março',
+    'abril',
+    'maio',
+    'junho',
+    'julho',
+    'agosto',
+    'setembro',
+    'outubro',
+    'novembro',
+    'dezembro',
+  ];
+  return `${nomes[m - 1]} de ${year}`;
+}
+
+// ---------------------------------------------------------------------------
+// Valores em reais
+// ---------------------------------------------------------------------------
+
+/**
+ * Converte texto digitado pelo usuário em número.
+ * Entende formato brasileiro ("1.100,50"), sem separador de milhar ("1100,50")
+ * e inteiros simples ("80").
+ */
+export function parseAmount(input: string): number {
+  let s = input.trim();
+  if (s === '') return 0;
+  s = s.replace(/[^\d,.-]/g, '');
+  if (s.includes(',')) {
+    // vírgula é o separador decimal: remove pontos de milhar e troca , por .
+    s = s.replace(/\./g, '').replace(',', '.');
+  }
+  const n = parseFloat(s);
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Formata número para "R$ 1.100,50". */
+export function formatBRL(value: number): string {
+  return new Intl.NumberFormat('pt-BR', {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(value);
+}
+
+// ---------------------------------------------------------------------------
+// Contas fixas
+// ---------------------------------------------------------------------------
+
+/** Uma conta está ativa num mês se `active` e, se houver `endMonth`, o mês não for posterior a ele. */
+export function isBillActiveInMonth(bill: Bill, month: MonthKey): boolean {
+  if (!bill.active) return false;
+  if (bill.endMonth && compareMonthKeys(month, bill.endMonth) > 0) return false;
+  return true;
+}
+
+/** Valor de uma conta no mês: usa o lançamento real se existir, senão o valor previsto. */
+export function billAmountForMonth(
+  bill: Bill,
+  month: MonthKey,
+  entries: BillEntry[],
+): number {
+  const entry = entries.find((e) => e.billId === bill.id && e.month === month);
+  return entry ? entry.amount : bill.expectedAmount;
+}
+
+export function billStatusForMonth(
+  bill: Bill,
+  month: MonthKey,
+  entries: BillEntry[],
+): 'pendente' | 'pago' {
+  const entry = entries.find((e) => e.billId === bill.id && e.month === month);
+  return entry?.status ?? 'pendente';
+}
+
+export function totalFixedForMonth(
+  bills: Bill[],
+  entries: BillEntry[],
+  month: MonthKey,
+  filter?: (bill: Bill) => boolean,
+): number {
+  return bills
+    .filter((b) => isBillActiveInMonth(b, month) && (!filter || filter(b)))
+    .reduce((sum, b) => sum + billAmountForMonth(b, month, entries), 0);
+}
+
+export function totalPaidForMonth(
+  bills: Bill[],
+  entries: BillEntry[],
+  month: MonthKey,
+): number {
+  return bills
+    .filter((b) => isBillActiveInMonth(b, month))
+    .filter((b) => billStatusForMonth(b, month, entries) === 'pago')
+    .reduce((sum, b) => sum + billAmountForMonth(b, month, entries), 0);
+}
+
+export function totalPendingForMonth(
+  bills: Bill[],
+  entries: BillEntry[],
+  month: MonthKey,
+): number {
+  return bills
+    .filter((b) => isBillActiveInMonth(b, month))
+    .filter((b) => billStatusForMonth(b, month, entries) === 'pendente')
+    .reduce((sum, b) => sum + billAmountForMonth(b, month, entries), 0);
+}
+
+export interface UpcomingBill {
+  bill: Bill;
+  dueDate: string;
+  amount: number;
+  overdue: boolean;
+  daysUntil: number;
+}
+
+/**
+ * Contas que vencem nos próximos `windowDays` dias a partir de `referenceDate`,
+ * incluindo as atrasadas do mês corrente. Contas já pagas não aparecem.
+ */
+export function getUpcomingBills(
+  bills: Bill[],
+  entries: BillEntry[],
+  referenceDate: string,
+  windowDays = 7,
+): UpcomingBill[] {
+  const month = dateToMonthKey(referenceDate);
+  const result: UpcomingBill[] = [];
+
+  for (const bill of bills) {
+    if (!isBillActiveInMonth(bill, month)) continue;
+    if (billStatusForMonth(bill, month, entries) === 'pago') continue;
+
+    const dueDate = dueDateInMonth(bill.dueDay, month);
+    const daysUntil = diffInDays(referenceDate, dueDate);
+    const overdue = daysUntil < 0;
+
+    if (overdue || daysUntil <= windowDays) {
+      result.push({
+        bill,
+        dueDate,
+        amount: billAmountForMonth(bill, month, entries),
+        overdue,
+        daysUntil,
+      });
+    }
+  }
+
+  return result.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+}
+
+// ---------------------------------------------------------------------------
+// Rendas
+// ---------------------------------------------------------------------------
+
+/**
+ * Uma renda só se torna um "interruptor" (liga/desliga) no simulador quando:
+ * - é temporária (pode ser desligada em qualquer mês em que estiver ativa), ou
+ * - é incerta E o mês é igual ou posterior a `uncertainFrom`.
+ * Antes disso, uma renda incerta é tratada como certa (conta normalmente).
+ */
+export function isIncomeToggleable(income: Income, month: MonthKey): boolean {
+  if (income.kind === 'temporaria') return true;
+  if (income.kind === 'incerta' && income.uncertainFrom) {
+    return compareMonthKeys(month, income.uncertainFrom) >= 0;
+  }
+  return false;
+}
+
+/**
+ * Renda ativa no mês. `toggles` mapeia incomeId -> ligado(true)/desligado(false)
+ * e só é consultado quando a renda é "toggleable" naquele mês (ver `isIncomeToggleable`).
+ * Sem toggle explícito, o padrão é ligado (true).
+ */
+export function isIncomeActiveInMonth(
+  income: Income,
+  month: MonthKey,
+  toggles: Record<string, boolean> = {},
+): boolean {
+  if (income.endMonth && compareMonthKeys(month, income.endMonth) > 0) return false;
+  if (isIncomeToggleable(income, month)) {
+    return toggles[income.id] ?? true;
+  }
+  return true;
+}
+
+export function totalIncomeCashForMonth(
+  incomes: Income[],
+  month: MonthKey,
+  toggles: Record<string, boolean> = {},
+): number {
+  return incomes
+    .filter((i) => !i.isBenefit)
+    .filter((i) => isIncomeActiveInMonth(i, month, toggles))
+    .reduce((sum, i) => sum + i.amount, 0);
+}
+
+export function totalBenefitsForMonth(
+  incomes: Income[],
+  month: MonthKey,
+  toggles: Record<string, boolean> = {},
+): number {
+  return incomes
+    .filter((i) => i.isBenefit)
+    .filter((i) => isIncomeActiveInMonth(i, month, toggles))
+    .reduce((sum, i) => sum + i.amount, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Gastos variáveis
+// ---------------------------------------------------------------------------
+
+export function totalVariableForMonth(
+  expenses: Expense[],
+  month: MonthKey,
+  filter?: (expense: Expense) => boolean,
+): number {
+  return expenses
+    .filter((e) => dateToMonthKey(e.date) === month && (!filter || filter(e)))
+    .reduce((sum, e) => sum + e.amount, 0);
+}
+
+/** Meses (anteriores a `month`) que possuem algum gasto variável lançado, mais recentes primeiro. */
+function monthsWithExpenseData(expenses: Expense[], beforeMonth: MonthKey): MonthKey[] {
+  const months = new Set<MonthKey>();
+  for (const e of expenses) {
+    const m = dateToMonthKey(e.date);
+    if (compareMonthKeys(m, beforeMonth) < 0) months.add(m);
+  }
+  return [...months].sort().reverse();
+}
+
+/** Estimativa de gasto variável = média dos últimos 3 meses com lançamentos reais antes de `month`. */
+export function estimateVariableForMonth(expenses: Expense[], month: MonthKey): number {
+  const months = monthsWithExpenseData(expenses, month).slice(0, 3);
+  if (months.length === 0) return 0;
+  const total = months.reduce(
+    (sum, m) => sum + totalVariableForMonth(expenses, m),
+    0,
+  );
+  return total / months.length;
+}
+
+/**
+ * Gasto variável a considerar no mês: se já existem lançamentos reais no mês, usa a soma real;
+ * senão (mês futuro sem lançamentos), usa a estimativa pela média dos últimos 3 meses.
+ */
+export function getVariableForMonth(expenses: Expense[], month: MonthKey): number {
+  const real = totalVariableForMonth(expenses, month);
+  const hasRealData = expenses.some((e) => dateToMonthKey(e.date) === month);
+  return hasRealData ? real : estimateVariableForMonth(expenses, month);
+}
+
+// ---------------------------------------------------------------------------
+// Sobra do mês
+// ---------------------------------------------------------------------------
+
+export interface MonthSummary {
+  month: MonthKey;
+  incomeCash: number;
+  benefits: number;
+  fixedTotal: number;
+  fixedPaid: number;
+  fixedPending: number;
+  variableTotal: number;
+  sobra: number;
+}
+
+export interface MonthSummaryOptions {
+  /** Toggles de simulação (rendas incertas/temporárias). */
+  toggles?: Record<string, boolean>;
+  /** Usa a estimativa de variáveis (média 3 meses) em vez do valor real do mês. Útil em projeções. */
+  useEstimatedVariable?: boolean;
+}
+
+/**
+ * Sobra do mês = rendas em dinheiro ativas - (contas fixas ativas + gastos variáveis).
+ * Benefícios nunca entram nesta conta. O sinal nunca é invertido: positivo é sobra de verdade,
+ * negativo é déficit de verdade.
+ */
+export function getMonthSummary(
+  bills: Bill[],
+  entries: BillEntry[],
+  expenses: Expense[],
+  incomes: Income[],
+  month: MonthKey,
+  options: MonthSummaryOptions = {},
+): MonthSummary {
+  const toggles = options.toggles ?? {};
+  const incomeCash = totalIncomeCashForMonth(incomes, month, toggles);
+  const benefits = totalBenefitsForMonth(incomes, month, toggles);
+  const fixedTotal = totalFixedForMonth(bills, entries, month);
+  const fixedPaid = totalPaidForMonth(bills, entries, month);
+  const fixedPending = totalPendingForMonth(bills, entries, month);
+  const variableTotal = options.useEstimatedVariable
+    ? estimateVariableForMonth(expenses, month)
+    : getVariableForMonth(expenses, month);
+  const sobra = incomeCash - (fixedTotal + variableTotal);
+
+  return {
+    month,
+    incomeCash,
+    benefits,
+    fixedTotal,
+    fixedPaid,
+    fixedPending,
+    variableTotal,
+    sobra,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Por pessoa
+// ---------------------------------------------------------------------------
+
+export interface PersonBreakdown {
+  bills: Record<Owner, number>;
+  incomes: Record<Owner, number>;
+}
+
+export function getPersonBreakdown(
+  bills: Bill[],
+  entries: BillEntry[],
+  incomes: Income[],
+  month: MonthKey,
+  toggles: Record<string, boolean> = {},
+): PersonBreakdown {
+  const billsByOwner: Record<Owner, number> = { jo: 0, joao: 0, casal: 0 };
+  const incomesByOwner: Record<Owner, number> = { jo: 0, joao: 0, casal: 0 };
+
+  for (const bill of bills) {
+    if (!isBillActiveInMonth(bill, month)) continue;
+    billsByOwner[bill.owner] += billAmountForMonth(bill, month, entries);
+  }
+
+  for (const income of incomes) {
+    if (income.isBenefit) continue;
+    if (!isIncomeActiveInMonth(income, month, toggles)) continue;
+    incomesByOwner[income.owner] += income.amount;
+  }
+
+  return { bills: billsByOwner, incomes: incomesByOwner };
+}
+
+// ---------------------------------------------------------------------------
+// Categorias (dashboard)
+// ---------------------------------------------------------------------------
+
+export function expensesByCategoryForMonth(
+  expenses: Expense[],
+  month: MonthKey,
+): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const e of expenses) {
+    if (dateToMonthKey(e.date) !== month) continue;
+    result[e.category] = (result[e.category] ?? 0) + e.amount;
+  }
+  return result;
+}
+
+// ---------------------------------------------------------------------------
+// Fluxo de caixa do mês (Calendário)
+// ---------------------------------------------------------------------------
+
+export interface CashFlowEvent {
+  day: number;
+  type: 'conta' | 'renda';
+  label: string;
+  amount: number; // sempre positivo; o sinal é dado por `type`
+  status?: 'pendente' | 'pago';
+}
+
+/**
+ * Eventos de caixa do mês (vencimentos de contas + entradas de renda em dinheiro),
+ * ordenados por dia. Rendas entram antes de contas no mesmo dia.
+ */
+export function getCashFlowEvents(
+  bills: Bill[],
+  entries: BillEntry[],
+  incomes: Income[],
+  month: MonthKey,
+  toggles: Record<string, boolean> = {},
+): CashFlowEvent[] {
+  const events: CashFlowEvent[] = [];
+
+  for (const income of incomes) {
+    if (income.isBenefit) continue;
+    if (!isIncomeActiveInMonth(income, month, toggles)) continue;
+    events.push({
+      day: effectiveDueDay(income.day, month),
+      type: 'renda',
+      label: income.name,
+      amount: income.amount,
+    });
+  }
+
+  for (const bill of bills) {
+    if (!isBillActiveInMonth(bill, month)) continue;
+    events.push({
+      day: effectiveDueDay(bill.dueDay, month),
+      type: 'conta',
+      label: bill.name,
+      amount: billAmountForMonth(bill, month, entries),
+      status: billStatusForMonth(bill, month, entries),
+    });
+  }
+
+  return events.sort((a, b) => {
+    if (a.day !== b.day) return a.day - b.day;
+    if (a.type !== b.type) return a.type === 'renda' ? -1 : 1;
+    return a.label.localeCompare(b.label);
+  });
+}
+
+/** Totais de gastos (fixos pagos/previstos + variáveis) dos últimos N meses, mais antigo primeiro. */
+export function lastMonthsTotals(
+  bills: Bill[],
+  entries: BillEntry[],
+  expenses: Expense[],
+  endMonth: MonthKey,
+  count = 12,
+): { month: MonthKey; total: number }[] {
+  const result: { month: MonthKey; total: number }[] = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const month = addMonths(endMonth, -i);
+    const fixed = totalFixedForMonth(bills, entries, month);
+    const variable = totalVariableForMonth(expenses, month);
+    result.push({ month, total: fixed + variable });
+  }
+  return result;
+}

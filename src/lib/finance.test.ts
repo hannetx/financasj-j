@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import type { Bill, BillEntry, Expense, Income } from '../types/domain';
+import {
+  getMonthSummary,
+  getUpcomingBills,
+  parseAmount,
+} from './finance';
+
+// ---------------------------------------------------------------------------
+// Dados de seed (dezembro/2026) — mesmos valores da carga inicial do app.
+// ---------------------------------------------------------------------------
+
+function seedBills(): Bill[] {
+  const base = { householdId: 'h1', active: true, endMonth: null as string | null };
+  return [
+    { id: 'b1', ...base, name: 'Tia Lídia (cartão)', category: 'cartoes', owner: 'casal', dueDay: 5, expectedAmount: 496.12 },
+    { id: 'b2', ...base, name: 'Faculdade Jô', category: 'educacao', owner: 'jo', dueDay: 6, expectedAmount: 172.20 },
+    { id: 'b3', ...base, name: 'Mercado Pago (cartão)', category: 'cartoes', owner: 'casal', dueDay: 7, expectedAmount: 496.72 },
+    { id: 'b4', ...base, name: 'Energia', category: 'moradia', owner: 'casal', dueDay: 8, expectedAmount: 281.28 },
+    { id: 'b5', ...base, name: 'Nubank Jô', category: 'cartoes', owner: 'jo', dueDay: 9, expectedAmount: 759.65 },
+    { id: 'b6', ...base, name: 'Aluguel', category: 'moradia', owner: 'casal', dueDay: 10, expectedAmount: 1100.00 },
+    { id: 'b7', ...base, name: 'Condomínio', category: 'moradia', owner: 'casal', dueDay: 10, expectedAmount: 335.00 },
+    { id: 'b8', ...base, name: 'Vivo Jô', category: 'telefonia_internet', owner: 'jo', dueDay: 10, expectedAmount: 71.00 },
+    { id: 'b9', ...base, name: 'Algar (internet casa)', category: 'telefonia_internet', owner: 'casal', dueDay: 12, expectedAmount: 152.00 },
+    { id: 'b10', ...base, name: 'PicPay (cartão)', category: 'cartoes', owner: 'casal', dueDay: 15, expectedAmount: 300.00 },
+    { id: 'b11', ...base, name: 'Empréstimo Mercado Pago', category: 'emprestimos', owner: 'casal', dueDay: 16, expectedAmount: 120.95 },
+    { id: 'b12', ...base, name: 'C&A', category: 'outros', owner: 'jo', dueDay: 20, expectedAmount: 52.01 },
+    { id: 'b13', ...base, name: 'Shopee Jô', category: 'outros', owner: 'jo', dueDay: 20, expectedAmount: 80.00 },
+    { id: 'b14', ...base, name: 'Vivo João', category: 'telefonia_internet', owner: 'joao', dueDay: 6, expectedAmount: 83.70 },
+    { id: 'b15', ...base, name: 'Faculdade João', category: 'educacao', owner: 'joao', dueDay: 8, expectedAmount: 87.71 },
+    { id: 'b16', ...base, name: 'Nubank João', category: 'cartoes', owner: 'joao', dueDay: 8, expectedAmount: 400.00 },
+    { id: 'b17', ...base, name: 'Inglês João', category: 'educacao', owner: 'joao', dueDay: 10, expectedAmount: 199.00 },
+  ];
+}
+
+function seedIncomes(): Income[] {
+  const base = { householdId: 'h1' };
+  return [
+    { id: 'i1', ...base, name: 'Salário João (parte 1)', owner: 'joao', amount: 2000, day: 5, kind: 'fixa', isBenefit: false },
+    { id: 'i2', ...base, name: 'Salário João (parte 2)', owner: 'joao', amount: 1600, day: 20, kind: 'fixa', isBenefit: false },
+    { id: 'i3', ...base, name: 'Vértice (parte 1)', owner: 'jo', amount: 1000, day: 25, kind: 'incerta', uncertainFrom: '2027-01', isBenefit: false },
+    { id: 'i4', ...base, name: 'Vértice (parte 2)', owner: 'jo', amount: 800, day: 28, kind: 'incerta', uncertainFrom: '2027-01', isBenefit: false },
+    { id: 'i5', ...base, name: 'Wolaci', owner: 'jo', amount: 650, day: 10, kind: 'fixa', isBenefit: false },
+    { id: 'i6', ...base, name: 'Seguro', owner: 'jo', amount: 1800, day: 15, kind: 'temporaria', endMonth: '2026-12', isBenefit: false },
+    { id: 'i7', ...base, name: 'Vale', owner: 'casal', amount: 720, day: 1, kind: 'fixa', isBenefit: true },
+    { id: 'i8', ...base, name: 'iFood', owner: 'casal', amount: 1890, day: 1, kind: 'fixa', isBenefit: true },
+  ];
+}
+
+function seedExpenses(): Expense[] {
+  return [
+    { id: 'e1', householdId: 'h1', date: '2026-12-02', description: 'Mercado do mês', category: 'mercado', amount: 600, paidBy: 'casal' },
+    { id: 'e2', householdId: 'h1', date: '2026-12-03', description: 'Açougue do mês', category: 'acougue', amount: 320, paidBy: 'casal' },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+
+describe('getMonthSummary — dezembro/2026 (seed)', () => {
+  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2026-12');
+
+  it('renda em dinheiro é R$ 7.850,00', () => {
+    expect(summary.incomeCash).toBeCloseTo(7850.0, 2);
+  });
+
+  it('fixos são R$ 5.187,34', () => {
+    expect(summary.fixedTotal).toBeCloseTo(5187.34, 2);
+  });
+
+  it('variáveis são R$ 920,00', () => {
+    expect(summary.variableTotal).toBeCloseTo(920.0, 2);
+  });
+
+  it('sobra é R$ 1.742,66 (positiva)', () => {
+    expect(summary.sobra).toBeCloseTo(1742.66, 2);
+    expect(summary.sobra).toBeGreaterThan(0);
+  });
+
+  it('benefícios são R$ 2.610,00 e não afetam a sobra', () => {
+    expect(summary.benefits).toBeCloseTo(2610.0, 2);
+  });
+});
+
+describe('getMonthSummary — janeiro/2027 (Seguro encerrado, Vértice ligada)', () => {
+  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2027-01', {
+    useEstimatedVariable: true,
+  });
+
+  it('renda em dinheiro é R$ 6.050,00', () => {
+    expect(summary.incomeCash).toBeCloseTo(6050.0, 2);
+  });
+
+  it('gasto variável estimado é R$ 920,00 (média dos últimos 3 meses com lançamentos)', () => {
+    expect(summary.variableTotal).toBeCloseTo(920.0, 2);
+  });
+
+  it('sobra é -R$ 57,34 (negativa, deve aparecer em vermelho)', () => {
+    expect(summary.sobra).toBeCloseTo(-57.34, 2);
+    expect(summary.sobra).toBeLessThan(0);
+  });
+});
+
+describe('getMonthSummary — janeiro/2027 (Vértice desligada no simulador)', () => {
+  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2027-01', {
+    useEstimatedVariable: true,
+    toggles: { i3: false, i4: false },
+  });
+
+  it('renda em dinheiro cai para R$ 4.250,00', () => {
+    expect(summary.incomeCash).toBeCloseTo(4250.0, 2);
+  });
+
+  it('sobra é -R$ 1.857,34', () => {
+    expect(summary.sobra).toBeCloseTo(-1857.34, 2);
+  });
+});
+
+describe('getUpcomingBills', () => {
+  it('conta paga não aparece em "vence nos próximos 7 dias"', () => {
+    const bills: Bill[] = [
+      {
+        id: 'x1',
+        householdId: 'h1',
+        name: 'Conta de teste',
+        category: 'outros',
+        owner: 'casal',
+        dueDay: 10,
+        expectedAmount: 100,
+        active: true,
+        endMonth: null,
+      },
+    ];
+    const entries: BillEntry[] = [
+      { id: 'be1', billId: 'x1', month: '2026-12', amount: 100, status: 'pago' },
+    ];
+
+    const upcoming = getUpcomingBills(bills, entries, '2026-12-05', 7);
+    expect(upcoming.find((u) => u.bill.id === 'x1')).toBeUndefined();
+  });
+
+  it('conta pendente que vence em até 7 dias aparece', () => {
+    const bills: Bill[] = [
+      {
+        id: 'x2',
+        householdId: 'h1',
+        name: 'Conta de teste 2',
+        category: 'outros',
+        owner: 'casal',
+        dueDay: 10,
+        expectedAmount: 50,
+        active: true,
+        endMonth: null,
+      },
+    ];
+    const upcoming = getUpcomingBills(bills, [], '2026-12-05', 7);
+    expect(upcoming.find((u) => u.bill.id === 'x2')).toBeDefined();
+  });
+});
+
+describe('parseAmount', () => {
+  it('entende "1.100,50"', () => {
+    expect(parseAmount('1.100,50')).toBeCloseTo(1100.5, 2);
+  });
+
+  it('entende "1100,50"', () => {
+    expect(parseAmount('1100,50')).toBeCloseTo(1100.5, 2);
+  });
+
+  it('entende "80"', () => {
+    expect(parseAmount('80')).toBe(80);
+  });
+});

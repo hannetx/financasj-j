@@ -65,20 +65,20 @@ export function CategoryDonutChart({ data, categories }: CategoryDonutChartProps
         </div>
       </div>
 
-      <ul className="flex-1 space-y-2">
+      <ul className="min-w-0 flex-1 space-y-2">
         {chartData
           .sort((a, b) => b.value - a.value)
           .map((entry) => (
             <li key={entry.name} className="flex items-center justify-between gap-2 text-sm">
-              <span className="flex items-center gap-2 text-foreground">
+              <span className="flex min-w-0 items-center gap-2 text-foreground">
                 <span
-                  className="h-2.5 w-2.5 rounded-full"
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: entry.color }}
                   aria-hidden
                 />
-                {entry.name}
+                <span className="truncate">{entry.name}</span>
               </span>
-              <span className="tabular-nums-amount font-medium text-muted-foreground">
+              <span className="shrink-0 tabular-nums-amount font-medium text-muted-foreground">
                 {formatBRL(entry.value)}
               </span>
             </li>

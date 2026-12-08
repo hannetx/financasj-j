@@ -131,14 +131,26 @@ export function isBillActiveInMonth(bill: Bill, month: MonthKey): boolean {
   return true;
 }
 
-/** Valor de uma conta no mês: usa o lançamento real se existir, senão o valor previsto. */
+/**
+ * Valor de uma conta no mês: usa o lançamento real desse mês se existir; senão,
+ * repete o valor do lançamento real mais recente anterior (o valor "pega" até
+ * ser alterado de novo); se a conta ainda não tem nenhum lançamento, usa o
+ * valor informado na criação da conta.
+ */
 export function billAmountForMonth(
   bill: Bill,
   month: MonthKey,
   entries: BillEntry[],
 ): number {
   const entry = entries.find((e) => e.billId === bill.id && e.month === month);
-  return entry ? entry.amount : bill.expectedAmount;
+  if (entry) return entry.amount;
+
+  const priorEntries = entries
+    .filter((e) => e.billId === bill.id && compareMonthKeys(e.month, month) < 0)
+    .sort((a, b) => compareMonthKeys(b.month, a.month));
+  if (priorEntries.length > 0) return priorEntries[0].amount;
+
+  return bill.expectedAmount;
 }
 
 export function billStatusForMonth(

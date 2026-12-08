@@ -125,7 +125,6 @@ export function Bills() {
               <SheetTh>Categoria</SheetTh>
               <SheetTh>Responsável</SheetTh>
               <SheetTh>Dia</SheetTh>
-              <SheetTh>Previsto</SheetTh>
               <SheetTh>Valor do mês</SheetTh>
               <SheetTh>Status</SheetTh>
               <SheetTh>Ativa</SheetTh>
@@ -150,6 +149,7 @@ export function Bills() {
                   </SheetTd>
                   <SheetTd>
                     <SheetSelect
+                      className="min-w-[9rem]"
                       value={bill.category}
                       options={categoryOptions}
                       onChange={(e) => patchBill(bill, { category: e.target.value })}
@@ -157,6 +157,7 @@ export function Bills() {
                   </SheetTd>
                   <SheetTd>
                     <SheetSelect
+                      className="min-w-[6.5rem]"
                       value={bill.owner}
                       options={OWNER_OPTIONS}
                       onChange={(e) => patchBill(bill, { owner: e.target.value as Owner })}
@@ -170,16 +171,6 @@ export function Bills() {
                       className="w-16 text-right tabular-nums-amount"
                       value={bill.dueDay}
                       onChange={(e) => patchBill(bill, { dueDay: Number(e.target.value) || 1 })}
-                    />
-                  </SheetTd>
-                  <SheetTd>
-                    <SheetInput
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      className="w-28 text-right tabular-nums-amount"
-                      value={bill.expectedAmount}
-                      onChange={(e) => patchBill(bill, { expectedAmount: Number(e.target.value) || 0 })}
                     />
                   </SheetTd>
                   <SheetTd>
@@ -197,7 +188,7 @@ export function Bills() {
                             billId: bill.id,
                             month,
                             changes: { amount: Number(e.target.value) || 0 },
-                            fallbackAmount: bill.expectedAmount,
+                            fallbackAmount: amount,
                           })
                         }
                       />
@@ -216,6 +207,7 @@ export function Bills() {
                   </SheetTd>
                   <SheetTd>
                     <SheetSelect
+                      className="min-w-[6.5rem]"
                       value={status}
                       options={[
                         { value: 'pendente', label: 'Pendente' },
@@ -226,7 +218,7 @@ export function Bills() {
                           billId: bill.id,
                           month,
                           changes: { status: e.target.value as 'pendente' | 'pago' },
-                          fallbackAmount: bill.expectedAmount,
+                          fallbackAmount: amount,
                         })
                       }
                     />
@@ -278,7 +270,7 @@ export function Bills() {
               billId: detailsBill.id,
               month,
               changes,
-              fallbackAmount: detailsBill.expectedAmount,
+              fallbackAmount: billAmountForMonth(detailsBill, month, billEntries),
             })
           }
         />

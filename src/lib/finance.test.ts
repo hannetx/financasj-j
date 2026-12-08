@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bill, BillEntry, Expense, Income } from '../types/domain';
 import {
+  billAmountForMonth,
   expensesByCategoryForMonth,
   expensesByCategoryForYear,
   getAvailableYears,
@@ -213,6 +214,47 @@ describe('expensesByCategoryForMonth', () => {
     expect(byMonth.educacao).toBeCloseTo(155, 2);
     expect(byMonth.mercado).toBeCloseTo(341.12, 2);
     expect(byMonth.cartoes).toBeUndefined();
+  });
+});
+
+describe('billAmountForMonth', () => {
+  const bill: Bill = {
+    id: 'b1',
+    active: true,
+    endMonth: null,
+    name: 'Aluguel',
+    category: 'moradia',
+    owner: 'casal',
+    dueDay: 10,
+    expectedAmount: 1000,
+  };
+
+  it('usa o valor informado na criação quando não há nenhum lançamento', () => {
+    expect(billAmountForMonth(bill, '2026-12', [])).toBe(1000);
+  });
+
+  it('usa o lançamento do próprio mês quando existe', () => {
+    const entries: BillEntry[] = [
+      { id: 'e1', billId: 'b1', month: '2026-12', amount: 1100, status: 'pendente' },
+    ];
+    expect(billAmountForMonth(bill, '2026-12', entries)).toBe(1100);
+  });
+
+  it('repete o valor do lançamento anterior mais recente quando o mês não tem lançamento', () => {
+    const entries: BillEntry[] = [
+      { id: 'e1', billId: 'b1', month: '2026-10', amount: 1050, status: 'pago' },
+      { id: 'e2', billId: 'b1', month: '2026-11', amount: 1100, status: 'pago' },
+    ];
+    expect(billAmountForMonth(bill, '2026-12', entries)).toBe(1100);
+    expect(billAmountForMonth(bill, '2027-01', entries)).toBe(1100);
+  });
+
+  it('ignora lançamentos de meses futuros ao buscar o valor anterior', () => {
+    const entries: BillEntry[] = [
+      { id: 'e1', billId: 'b1', month: '2026-11', amount: 1050, status: 'pago' },
+      { id: 'e2', billId: 'b1', month: '2027-02', amount: 1200, status: 'pendente' },
+    ];
+    expect(billAmountForMonth(bill, '2026-12', entries)).toBe(1050);
   });
 });
 

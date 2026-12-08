@@ -505,8 +505,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
 
       setData({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes, categories });
       toast.success('Dados importados do Excel.');
-    } catch {
-      toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'formato não reconhecido';
+      toast.error(`Não foi possível ler esse arquivo (${reason}). Verifique se é um export do próprio app.`);
     }
   }, []);
 
@@ -524,8 +525,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const { bills, billEntries, incomes, expenses, categories } = fromUnifiedRows(rows);
       setData({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses, categories });
       toast.success('Dados importados do CSV.');
-    } catch {
-      toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'formato não reconhecido';
+      toast.error(`Não foi possível ler esse arquivo (${reason}). Verifique se é um export do próprio app.`);
     }
   }, []);
 

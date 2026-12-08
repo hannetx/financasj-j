@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Banknote, CheckCircle2, Gift, HandCoins, Receipt, TrendingDown, TrendingUp } from 'lucide-react';
-import { YearMonthNav } from '../components/year-month-nav';
+import { PageMonthHeader } from '../components/year-month-nav';
 import { StatCard } from '../components/stat-card';
 import { Sparkline } from '../components/sparkline';
 import { UpcomingBillsList } from '../components/upcoming-bills-list';
@@ -20,7 +20,6 @@ import {
   expensesByCategoryForMonth,
   expensesByCategoryForYear,
   formatBRL,
-  formatMonthLabel,
   getMonthSummary,
   getUpcomingBills,
   lastMonthsTotals,
@@ -53,17 +52,12 @@ export function Dashboard() {
     .slice(-6)
     .map((m) => m.income - m.expense);
 
-  const monthLabel = formatMonthLabel(month);
-  const capitalizedLabel = monthLabel.charAt(0).toUpperCase() + monthLabel.slice(1);
   const sobraPositive = summary.sobra >= 0;
   const totalExpenseMonth = summary.fixedTotal + summary.variableTotal;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="hidden text-xl font-bold text-foreground md:block">{capitalizedLabel}</h1>
-        <YearMonthNav variant="bar" className="md:hidden" />
-      </div>
+      <PageMonthHeader />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="overflow-hidden">
@@ -152,15 +146,15 @@ export function Dashboard() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
         <SectionHeader title="Análise mensal" hint={`Receita x despesa em ${year}`} />
         <CardContent className="pt-0">
           <IncomeExpenseBarChart data={yearSeries} />
         </CardContent>
       </Card>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
+      <div className="grid min-w-0 gap-4 lg:grid-cols-2">
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Despesas no mês</CardTitle>
           </CardHeader>
@@ -168,7 +162,7 @@ export function Dashboard() {
             <CategoryDonutChart data={categoryTotalsMonth} categories={categories} />
           </CardContent>
         </Card>
-        <Card>
+        <Card className="min-w-0 overflow-hidden">
           <CardHeader>
             <CardTitle>Despesas no ano</CardTitle>
           </CardHeader>
@@ -194,7 +188,7 @@ export function Dashboard() {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
         <CardHeader>
           <CardTitle>Receitas e despesas</CardTitle>
         </CardHeader>

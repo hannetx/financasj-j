@@ -366,6 +366,8 @@ describe('getSplitDayCashFlow', () => {
     expect(result.after.income).toBeCloseTo(1600, 2);
     expect(result.after.bills).toBeCloseTo(300 + 150, 2);
     expect(result.after.balance).toBeCloseTo(1600 - 450, 2);
+    // depois do dia 20 já se sustenta sozinho: nada a guardar
+    expect(result.reserve).toBe(0);
   });
 
   it('usa o valor real do lançamento do mês quando existe, não o previsto', () => {
@@ -374,5 +376,17 @@ describe('getSplitDayCashFlow', () => {
     ];
     const result = getSplitDayCashFlow(bills, entries, incomes, [], '2026-12');
     expect(result.before.bills).toBeCloseTo(1234.56, 2);
+  });
+
+  it('calcula quanto guardar quando o bloco de depois do dia não se sustenta sozinho', () => {
+    // Salário parte 2 bem menor que as contas que vencem dia 20 em diante.
+    const incomesComDeficit: Income[] = [
+      { id: 'i1', name: 'Salário parte 1', owner: 'joao', amount: 2000, day: 5, kind: 'fixa', isBenefit: false },
+      { id: 'i2', name: 'Salário parte 2', owner: 'joao', amount: 100, day: 20, kind: 'fixa', isBenefit: false },
+    ];
+    const result = getSplitDayCashFlow(bills, [], incomesComDeficit, [], '2026-12');
+    // depois do dia 20: renda 100, contas 450 -> falta 350
+    expect(result.after.balance).toBeCloseTo(-350, 2);
+    expect(result.reserve).toBeCloseTo(350, 2);
   });
 });

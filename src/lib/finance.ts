@@ -652,13 +652,21 @@ export interface SplitDayCashFlow {
   splitDay: number;
   before: HalfMonthFlow;
   after: HalfMonthFlow;
+  /**
+   * Quanto da sobra de "antes do dia" precisa ficar guardado (não gasto) pra cobrir
+   * as contas de "depois do dia" quando a renda daquele bloco não é suficiente.
+   * Zero quando o bloco de depois já se sustenta sozinho.
+   */
+  reserve: number;
 }
 
 /**
  * Divide a renda e as contas do mês em dois blocos por dia de vencimento: até
  * `splitDay` (inclusive) e depois dele. Pensado pro caso de salário dividido em
  * duas parcelas no mês (ex.: uma parte antes do dia 20, outra parte no dia 20
- * em diante) — mostra se o que entra em cada bloco cobre o que vence nele.
+ * em diante) — mostra se o que entra em cada bloco cobre o que vence nele, e
+ * quanto da sobra de antes precisa ser guardado pra cobrir um possível déficit
+ * de depois (quando a 2ª parcela não é suficiente pras contas que vencem nela).
  */
 export function getSplitDayCashFlow(
   bills: Bill[],
@@ -682,8 +690,9 @@ export function getSplitDayCashFlow(
 
   before.balance = before.income - before.bills;
   after.balance = after.income - after.bills;
+  const reserve = Math.max(0, -after.balance);
 
-  return { splitDay, before, after };
+  return { splitDay, before, after, reserve };
 }
 
 /** Totais de gastos (fixos pagos/previstos + variáveis) dos últimos N meses, mais antigo primeiro. */

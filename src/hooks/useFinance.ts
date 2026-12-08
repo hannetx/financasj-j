@@ -20,8 +20,8 @@ function runMutation<T>(fn: (value: T) => void, value: T, options?: MutationOpti
 }
 
 export function useFinanceBundle() {
-  const { bills, billEntries, expenses, incomes, categories } = useData();
-  return { bills, billEntries, expenses, incomes, categories, isLoading: false, isError: false };
+  const { bills, billEntries, expenses, incomes, categories, splitDay } = useData();
+  return { bills, billEntries, expenses, incomes, categories, splitDay, isLoading: false, isError: false };
 }
 
 export function useBillMutations() {

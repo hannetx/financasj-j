@@ -10,6 +10,7 @@ import { IncomeExpenseLineChart } from '../components/charts/IncomeExpenseLineCh
 import { CategoryDonutChart } from '../components/charts/CategoryDonutChart';
 import { CategoryShareRings } from '../components/charts/CategoryShareRings';
 import { CategoryBreakdownList } from '../components/charts/CategoryBreakdownList';
+import { SplitDayCard } from '../components/split-day-card';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useMonth } from '../context/MonthContext';
@@ -21,6 +22,7 @@ import {
   expensesByCategoryForYear,
   formatBRL,
   getMonthSummary,
+  getSplitDayCashFlow,
   getUpcomingBills,
   lastMonthsTotals,
   monthlyIncomeExpenseForYear,
@@ -29,7 +31,7 @@ import {
 
 export function Dashboard() {
   const { month } = useMonth();
-  const { bills, billEntries, expenses, incomes, categories, isLoading } = useFinanceBundle();
+  const { bills, billEntries, expenses, incomes, categories, splitDay, isLoading } = useFinanceBundle();
   const markPaid = useBillEntryMutation();
   const referenceDate = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -42,6 +44,7 @@ export function Dashboard() {
 
   const { year } = splitMonthKey(month);
   const summary = getMonthSummary(bills, billEntries, expenses, incomes, month);
+  const splitFlow = getSplitDayCashFlow(bills, billEntries, incomes, month, {}, splitDay);
   const upcoming = getUpcomingBills(bills, billEntries, referenceDate, 7);
   const categoryTotalsMonth = expensesByCategoryForMonth(bills, billEntries, expenses, month);
   const categoryTotalsYear = expensesByCategoryForYear(bills, billEntries, expenses, year);
@@ -124,6 +127,8 @@ export function Dashboard() {
         />
         <StatCard label="Gastos variáveis" value={summary.variableTotal} icon={<HandCoins className="h-4 w-4" />} />
       </div>
+
+      <SplitDayCard splitFlow={splitFlow} />
 
       <Card>
         <CardHeader>

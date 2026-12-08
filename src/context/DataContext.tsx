@@ -27,6 +27,8 @@ import type {
 const STORAGE_KEY = 'financas-jj:dados';
 const STORAGE_VERSION = 1;
 
+const DEFAULT_SPLIT_DAY = 20;
+
 interface StoredData {
   version: number;
   bills: Bill[];
@@ -34,6 +36,7 @@ interface StoredData {
   expenses: Expense[];
   incomes: Income[];
   categories: Category[];
+  splitDay: number;
 }
 
 function seedData(): StoredData {
@@ -44,6 +47,7 @@ function seedData(): StoredData {
     expenses: seedExpenses(),
     incomes: seedIncomes(),
     categories: seedCategories(),
+    splitDay: DEFAULT_SPLIT_DAY,
   };
 }
 
@@ -56,6 +60,9 @@ function loadInitialData(): StoredData {
     if (!parsed || parsed.version !== STORAGE_VERSION) return seedData();
     if (!parsed.categories || parsed.categories.length === 0) {
       parsed.categories = seedCategories();
+    }
+    if (!parsed.splitDay || parsed.splitDay < 1 || parsed.splitDay > 28) {
+      parsed.splitDay = DEFAULT_SPLIT_DAY;
     }
     return parsed;
   } catch {
@@ -300,6 +307,7 @@ interface DataContextValue {
   expenses: Expense[];
   incomes: Income[];
   categories: Category[];
+  splitDay: number;
 
   addBill: (input: BillInput) => void;
   updateBill: (id: string, input: BillInput) => void;
@@ -329,6 +337,7 @@ interface DataContextValue {
   importExcel: (file: File) => Promise<void>;
   importCsv: (file: File) => Promise<void>;
   resetToExample: () => void;
+  setSplitDay: (day: number) => void;
 }
 
 const DataContext = createContext<DataContextValue | undefined>(undefined);
@@ -503,7 +512,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const incomes = rowsToIncomes(XLSX.utils.sheet_to_json<Row>(incomesSheet));
       const expenses = rowsToExpenses(XLSX.utils.sheet_to_json<Row>(expensesSheet));
 
-      setData({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes, categories });
+      setData((prev) => ({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes, categories, splitDay: prev.splitDay }));
       toast.success('Dados importados do Excel.');
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'formato não reconhecido';
@@ -527,7 +536,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       }
 
       const { bills, billEntries, incomes, expenses, categories } = fromUnifiedRows(rows);
-      setData({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses, categories });
+      setData((prev) => ({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses, categories, splitDay: prev.splitDay }));
       toast.success('Dados importados do CSV.');
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'formato não reconhecido';
@@ -540,6 +549,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
     toast.success('Dados de exemplo restaurados.');
   }, []);
 
+  const setSplitDay = useCallback((day: number) => {
+    const clamped = Math.min(28, Math.max(1, Math.round(day) || DEFAULT_SPLIT_DAY));
+    setData((prev) => ({ ...prev, splitDay: clamped }));
+  }, []);
+
   const value = useMemo<DataContextValue>(
     () => ({
       bills: data.bills,
@@ -547,6 +561,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       expenses: data.expenses,
       incomes: data.incomes,
       categories: data.categories,
+      splitDay: data.splitDay,
       addBill,
       updateBill,
       deleteBill,
@@ -565,6 +580,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       importExcel,
       importCsv,
       resetToExample,
+      setSplitDay,
     }),
     [
       data,
@@ -586,6 +602,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       importExcel,
       importCsv,
       resetToExample,
+      setSplitDay,
     ],
   );
 

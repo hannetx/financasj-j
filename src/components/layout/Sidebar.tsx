@@ -10,7 +10,7 @@ export function Sidebar() {
   const { openDialog } = useQuickExpense();
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col border-r border-border bg-card px-4 py-6 md:flex">
+    <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-border bg-card px-4 py-6 md:flex">
       <div className="mb-5 px-2">
         <p className="text-lg font-bold text-foreground">Finanças J&amp;J</p>
         <p className="text-sm text-muted-foreground">Jô &amp; João</p>

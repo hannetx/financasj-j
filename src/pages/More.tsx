@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Banknote,
+  CalendarClock,
   ChevronRight,
   Download,
   FileSpreadsheet,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
 import { Switch } from '../components/ui/switch';
 import { useTheme } from '../context/ThemeContext';
 import { useData } from '../context/DataContext';
@@ -29,7 +31,7 @@ const QUICK_LINKS = [
 
 export function More() {
   const { theme, toggleTheme } = useTheme();
-  const { exportExcel, exportCsv, importExcel, importCsv, resetToExample } = useData();
+  const { exportExcel, exportCsv, importExcel, importCsv, resetToExample, splitDay, setSplitDay } = useData();
   const excelInputRef = useRef<HTMLInputElement>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);
 
@@ -157,6 +159,33 @@ export function More() {
               cada linha). Dá pra abrir e editar no Excel Online ou Google Sheets. Importar
               substitui todos os dados atuais pelos dados do arquivo.
             </p>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CalendarClock className="h-4 w-4" />
+            Divisão do salário
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-medium text-foreground">Dia de corte</p>
+              <p className="text-xs text-muted-foreground">
+                Usado no resumo "Antes e depois" do Início e do Calendário
+              </p>
+            </div>
+            <Input
+              type="number"
+              min={1}
+              max={28}
+              value={splitDay}
+              onChange={(e) => setSplitDay(Number(e.target.value))}
+              className="h-10 w-20 text-center"
+            />
           </div>
         </CardContent>
       </Card>

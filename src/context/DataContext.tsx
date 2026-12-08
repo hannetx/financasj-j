@@ -12,8 +12,17 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
-import { seedBillEntries, seedBills, seedExpenses, seedIncomes } from '../lib/seed';
-import type { Bill, BillEntry, BillStatus, Expense, Income, MonthKey } from '../types/domain';
+import { seedBillEntries, seedBills, seedCategories, seedExpenses, seedIncomes } from '../lib/seed';
+import type {
+  Bill,
+  BillEntry,
+  BillEntryItem,
+  BillStatus,
+  Category,
+  Expense,
+  Income,
+  MonthKey,
+} from '../types/domain';
 
 const STORAGE_KEY = 'financas-jj:dados';
 const STORAGE_VERSION = 1;
@@ -24,6 +33,7 @@ interface StoredData {
   billEntries: BillEntry[];
   expenses: Expense[];
   incomes: Income[];
+  categories: Category[];
 }
 
 function seedData(): StoredData {
@@ -33,6 +43,7 @@ function seedData(): StoredData {
     billEntries: seedBillEntries(),
     expenses: seedExpenses(),
     incomes: seedIncomes(),
+    categories: seedCategories(),
   };
 }
 
@@ -43,6 +54,9 @@ function loadInitialData(): StoredData {
     if (!raw) return seedData();
     const parsed = JSON.parse(raw) as StoredData;
     if (!parsed || parsed.version !== STORAGE_VERSION) return seedData();
+    if (!parsed.categories || parsed.categories.length === 0) {
+      parsed.categories = seedCategories();
+    }
     return parsed;
   } catch {
     return seedData();
@@ -57,6 +71,7 @@ function newId(): string {
 export type BillInput = Omit<Bill, 'id'>;
 export type ExpenseInput = Omit<Expense, 'id'>;
 export type IncomeInput = Omit<Income, 'id'>;
+export type CategoryInput = Omit<Category, 'id'>;
 
 function billsToRows(bills: Bill[]) {
   return bills.map((b) => ({
@@ -78,6 +93,16 @@ function billEntriesToRows(entries: BillEntry[]) {
     mes: e.month,
     valor: e.amount,
     status: e.status,
+    nota: e.note ?? '',
+    itens: e.items && e.items.length > 0 ? JSON.stringify(e.items) : '',
+  }));
+}
+
+function categoriesToRows(categories: Category[]) {
+  return categories.map((c) => ({
+    id: c.id,
+    nome: c.name,
+    categoria_pai: c.parentId ?? '',
   }));
 }
 
@@ -124,6 +149,23 @@ function rowsToBills(rows: Row[]): Bill[] {
   }));
 }
 
+function parseBillEntryItems(raw: Row[string]): BillEntryItem[] | null {
+  const text = asStr(raw);
+  if (!text) return null;
+  try {
+    const parsed = JSON.parse(text);
+    if (!Array.isArray(parsed)) return null;
+    return parsed.map((item) => ({
+      id: asStr(item?.id) || newId(),
+      description: asStr(item?.description),
+      amount: asNum(item?.amount),
+      category: asStr(item?.category),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 function rowsToBillEntries(rows: Row[]): BillEntry[] {
   return rows.map((row) => ({
     id: asStr(row.id) || newId(),
@@ -131,6 +173,8 @@ function rowsToBillEntries(rows: Row[]): BillEntry[] {
     month: asStr(row.mes),
     amount: asNum(row.valor),
     status: (asStr(row.status) || 'pendente') as BillStatus,
+    note: asStr(row.nota) || null,
+    items: parseBillEntryItems(row.itens),
   }));
 }
 
@@ -159,6 +203,14 @@ function rowsToExpenses(rows: Row[]): Expense[] {
   }));
 }
 
+function rowsToCategories(rows: Row[]): Category[] {
+  return rows.map((row) => ({
+    id: asStr(row.id) || newId(),
+    name: asStr(row.nome),
+    parentId: asStr(row.categoria_pai) || null,
+  }));
+}
+
 function downloadBlob(content: BlobPart, filename: string, type: string) {
   const blob = new Blob([content], { type });
   const url = URL.createObjectURL(blob);
@@ -174,6 +226,7 @@ const UNIFIED_CSV_HEADERS = [
   'id',
   'nome',
   'categoria',
+  'categoria_pai',
   'responsavel',
   'dia',
   'valor_previsto',
@@ -182,6 +235,8 @@ const UNIFIED_CSV_HEADERS = [
   'conta_id',
   'mes',
   'status',
+  'nota',
+  'itens',
   'valor',
   'tipo',
   'incerta_desde',
@@ -205,8 +260,10 @@ function toUnifiedRows(
   billEntries: BillEntry[],
   incomes: Income[],
   expenses: Expense[],
+  categories: Category[],
 ): UnifiedRow[] {
   return [
+    ...categoriesToRows(categories).map((r) => ({ ...blankUnifiedRow('categoria'), ...r })),
     ...billsToRows(bills).map((r) => ({ ...blankUnifiedRow('conta'), ...r })),
     ...billEntriesToRows(billEntries).map((r) => ({ ...blankUnifiedRow('lancamento'), ...r })),
     ...incomesToRows(incomes).map((r) => ({ ...blankUnifiedRow('renda'), ...r })),
@@ -216,11 +273,13 @@ function toUnifiedRows(
 
 function fromUnifiedRows(rows: Row[]) {
   const norm = (v: Row[string]) => String(v ?? '').trim().toLowerCase();
+  const categorias = rows.filter((r) => norm(r.tabela) === 'categoria');
   const contas = rows.filter((r) => norm(r.tabela) === 'conta');
   const lancamentos = rows.filter((r) => norm(r.tabela) === 'lancamento');
   const rendas = rows.filter((r) => norm(r.tabela) === 'renda');
   const gastos = rows.filter((r) => norm(r.tabela) === 'gasto');
   return {
+    categories: categorias.length > 0 ? rowsToCategories(categorias) : seedCategories(),
     bills: rowsToBills(contas),
     billEntries: rowsToBillEntries(lancamentos),
     incomes: rowsToIncomes(rendas),
@@ -228,11 +287,19 @@ function fromUnifiedRows(rows: Row[]) {
   };
 }
 
+export interface BillEntryChanges {
+  amount?: number;
+  status?: BillStatus;
+  note?: string | null;
+  items?: BillEntryItem[] | null;
+}
+
 interface DataContextValue {
   bills: Bill[];
   billEntries: BillEntry[];
   expenses: Expense[];
   incomes: Income[];
+  categories: Category[];
 
   addBill: (input: BillInput) => void;
   updateBill: (id: string, input: BillInput) => void;
@@ -241,7 +308,7 @@ interface DataContextValue {
   upsertBillEntry: (
     billId: string,
     month: MonthKey,
-    changes: { amount?: number; status?: BillStatus },
+    changes: BillEntryChanges,
     fallbackAmount?: number,
   ) => void;
 
@@ -252,6 +319,10 @@ interface DataContextValue {
   addIncome: (input: IncomeInput) => void;
   updateIncome: (id: string, input: IncomeInput) => void;
   deleteIncome: (id: string) => void;
+
+  addCategory: (input: CategoryInput) => void;
+  updateCategory: (id: string, input: CategoryInput) => void;
+  deleteCategory: (id: string) => void;
 
   exportExcel: () => void;
   exportCsv: () => void;
@@ -289,31 +360,26 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const upsertBillEntry = useCallback(
-    (
-      billId: string,
-      month: MonthKey,
-      changes: { amount?: number; status?: BillStatus },
-      fallbackAmount?: number,
-    ) => {
+    (billId: string, month: MonthKey, changes: BillEntryChanges, fallbackAmount?: number) => {
       setData((prev) => {
         const existing = prev.billEntries.find((e) => e.billId === billId && e.month === month);
+        const items = changes.items !== undefined ? changes.items : (existing?.items ?? null);
+        const hasItems = !!items && items.length > 0;
+        const amount = hasItems
+          ? items!.reduce((sum, item) => sum + item.amount, 0)
+          : (changes.amount ?? existing?.amount ?? fallbackAmount ?? 0);
+        const note = changes.note !== undefined ? changes.note : (existing?.note ?? null);
+        const status = changes.status ?? existing?.status ?? 'pendente';
+
         if (existing) {
           return {
             ...prev,
             billEntries: prev.billEntries.map((e) =>
-              e.id === existing.id
-                ? { ...e, amount: changes.amount ?? e.amount, status: changes.status ?? e.status }
-                : e,
+              e.id === existing.id ? { ...e, amount, status, note, items } : e,
             ),
           };
         }
-        const entry: BillEntry = {
-          id: newId(),
-          billId,
-          month,
-          amount: changes.amount ?? fallbackAmount ?? 0,
-          status: changes.status ?? 'pendente',
-        };
+        const entry: BillEntry = { id: newId(), billId, month, amount, status, note, items };
         return { ...prev, billEntries: [...prev.billEntries, entry] };
       });
     },
@@ -350,9 +416,43 @@ export function DataProvider({ children }: { children: ReactNode }) {
     setData((prev) => ({ ...prev, incomes: prev.incomes.filter((i) => i.id !== id) }));
   }, []);
 
+  const addCategory = useCallback((input: CategoryInput) => {
+    setData((prev) => ({ ...prev, categories: [...prev.categories, { id: newId(), ...input }] }));
+  }, []);
+
+  const updateCategory = useCallback((id: string, input: CategoryInput) => {
+    setData((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) => (c.id === id ? { id, ...input } : c)),
+    }));
+  }, []);
+
+  const deleteCategory = useCallback((id: string) => {
+    setData((prev) => {
+      const inUseByBill = prev.bills.some((b) => b.category === id);
+      const inUseByExpense = prev.expenses.some((e) => e.category === id);
+      const inUseByItem = prev.billEntries.some((entry) =>
+        (entry.items ?? []).some((item) => item.category === id),
+      );
+      const hasSubcategory = prev.categories.some((c) => c.parentId === id);
+      if (inUseByBill || inUseByExpense || inUseByItem || hasSubcategory) {
+        toast.error(
+          'Essa categoria está em uso (em contas, gastos, itens de fatura ou subcategorias). Troque antes de excluir.',
+        );
+        return prev;
+      }
+      return { ...prev, categories: prev.categories.filter((c) => c.id !== id) };
+    });
+  }, []);
+
   const exportExcel = useCallback(() => {
     setData((prev) => {
       const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(categoriesToRows(prev.categories)),
+        'Categorias',
+      );
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(billsToRows(prev.bills)), 'Contas');
       XLSX.utils.book_append_sheet(
         wb,
@@ -372,7 +472,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const exportCsv = useCallback(() => {
     setData((prev) => {
       const today = new Date().toISOString().slice(0, 10);
-      const rows = toUnifiedRows(prev.bills, prev.billEntries, prev.incomes, prev.expenses);
+      const rows = toUnifiedRows(prev.bills, prev.billEntries, prev.incomes, prev.expenses, prev.categories);
       const sheet = XLSX.utils.json_to_sheet(rows, { header: [...UNIFIED_CSV_HEADERS] });
       const csv = XLSX.utils.sheet_to_csv(sheet);
       downloadBlob(csv, `financas-jj-${today}.csv`, 'text/csv;charset=utf-8;');
@@ -386,6 +486,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const buffer = await file.arrayBuffer();
       const wb = XLSX.read(buffer, { type: 'array' });
 
+      const categoriesSheet = wb.Sheets['Categorias'];
       const billsSheet = wb.Sheets['Contas'];
       const entriesSheet = wb.Sheets['LancamentosContas'];
       const incomesSheet = wb.Sheets['Rendas'];
@@ -394,12 +495,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
         throw new Error('Planilhas esperadas (Contas, Rendas, Gastos) não encontradas.');
       }
 
+      const categories = categoriesSheet
+        ? rowsToCategories(XLSX.utils.sheet_to_json<Row>(categoriesSheet))
+        : seedCategories();
       const bills = rowsToBills(XLSX.utils.sheet_to_json<Row>(billsSheet));
       const billEntries = entriesSheet ? rowsToBillEntries(XLSX.utils.sheet_to_json<Row>(entriesSheet)) : [];
       const incomes = rowsToIncomes(XLSX.utils.sheet_to_json<Row>(incomesSheet));
       const expenses = rowsToExpenses(XLSX.utils.sheet_to_json<Row>(expensesSheet));
 
-      setData({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes });
+      setData({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes, categories });
       toast.success('Dados importados do Excel.');
     } catch {
       toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');
@@ -417,8 +521,8 @@ export function DataProvider({ children }: { children: ReactNode }) {
         throw new Error('Coluna "tabela" não encontrada.');
       }
 
-      const { bills, billEntries, incomes, expenses } = fromUnifiedRows(rows);
-      setData({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses });
+      const { bills, billEntries, incomes, expenses, categories } = fromUnifiedRows(rows);
+      setData({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses, categories });
       toast.success('Dados importados do CSV.');
     } catch {
       toast.error('Não foi possível ler esse arquivo. Verifique se é um export do próprio app.');
@@ -436,6 +540,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       billEntries: data.billEntries,
       expenses: data.expenses,
       incomes: data.incomes,
+      categories: data.categories,
       addBill,
       updateBill,
       deleteBill,
@@ -446,6 +551,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addIncome,
       updateIncome,
       deleteIncome,
+      addCategory,
+      updateCategory,
+      deleteCategory,
       exportExcel,
       exportCsv,
       importExcel,
@@ -464,6 +572,9 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addIncome,
       updateIncome,
       deleteIncome,
+      addCategory,
+      updateCategory,
+      deleteCategory,
       exportExcel,
       exportCsv,
       importExcel,

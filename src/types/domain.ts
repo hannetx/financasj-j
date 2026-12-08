@@ -2,22 +2,15 @@
 
 export type Owner = 'jo' | 'joao' | 'casal';
 
-export type BillCategory =
-  | 'moradia'
-  | 'cartoes'
-  | 'emprestimos'
-  | 'educacao'
-  | 'telefonia_internet'
-  | 'outros';
-
-export type ExpenseCategory =
-  | 'mercado'
-  | 'acougue'
-  | 'ifood'
-  | 'lazer'
-  | 'transporte'
-  | 'saude'
-  | 'outros';
+/**
+ * Categoria (ou subcategoria, quando `parentId` aponta para outra categoria).
+ * Usada tanto por Contas quanto por Gastos — o mesmo conjunto para os dois.
+ */
+export interface Category {
+  id: string;
+  name: string;
+  parentId: string | null;
+}
 
 export type IncomeKind = 'fixa' | 'incerta' | 'temporaria';
 
@@ -29,12 +22,20 @@ export type MonthKey = string;
 export interface Bill {
   id: string;
   name: string;
-  category: BillCategory;
+  category: string; // id de Category
   owner: Owner;
   dueDay: number; // 1-31
   expectedAmount: number;
   active: boolean;
   endMonth?: MonthKey | null;
+}
+
+/** Um item dentro da fatura/lançamento de uma conta num mês (ex.: itens do cartão). */
+export interface BillEntryItem {
+  id: string;
+  description: string;
+  amount: number;
+  category: string; // id de Category
 }
 
 export interface BillEntry {
@@ -43,13 +44,17 @@ export interface BillEntry {
   month: MonthKey;
   amount: number;
   status: BillStatus;
+  /** Anotação livre sobre o lançamento do mês (ex.: observações da fatura). */
+  note?: string | null;
+  /** Itens detalhados da fatura/lançamento; quando presentes, `amount` é a soma deles. */
+  items?: BillEntryItem[] | null;
 }
 
 export interface Expense {
   id: string;
   date: string; // 'YYYY-MM-DD'
   description: string;
-  category: ExpenseCategory;
+  category: string; // id de Category
   amount: number;
   paidBy: Owner;
 }
@@ -65,25 +70,6 @@ export interface Income {
   endMonth?: MonthKey | null;
   isBenefit: boolean;
 }
-
-export const BILL_CATEGORY_LABELS: Record<BillCategory, string> = {
-  moradia: 'Moradia',
-  cartoes: 'Cartões',
-  emprestimos: 'Empréstimos',
-  educacao: 'Educação',
-  telefonia_internet: 'Telefonia/Internet',
-  outros: 'Outros',
-};
-
-export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
-  mercado: 'Mercado',
-  acougue: 'Açougue',
-  ifood: 'iFood',
-  lazer: 'Lazer',
-  transporte: 'Transporte',
-  saude: 'Saúde',
-  outros: 'Outros',
-};
 
 export const OWNER_LABELS: Record<Owner, string> = {
   jo: 'Jô',

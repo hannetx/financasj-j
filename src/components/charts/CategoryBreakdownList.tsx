@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '../../types/domain';
+import type { Category } from '../../types/domain';
 import { formatBRL } from '../../lib/finance';
+import { getCategoryLabel } from '../../lib/categories';
+import { getCategoryColor } from '../../lib/categoryColor';
 import { cn } from '../../lib/utils';
-import { CATEGORY_COLORS } from './CategoryDonutChart';
 
 interface CategoryBreakdownListProps {
   data: Record<string, number>;
+  categories: Category[];
 }
 
-export function CategoryBreakdownList({ data }: CategoryBreakdownListProps) {
+export function CategoryBreakdownList({ data, categories }: CategoryBreakdownListProps) {
   const [selected, setSelected] = useState<string | null>(null);
 
-  const entries = (Object.entries(data) as [ExpenseCategory, number][])
+  const entries = Object.entries(data)
     .filter(([, value]) => value > 0)
     .sort((a, b) => b[1] - a[1]);
 
@@ -28,6 +30,7 @@ export function CategoryBreakdownList({ data }: CategoryBreakdownListProps) {
       {entries.map(([category, value]) => {
         const isSelected = selected === category;
         const percentOfMax = Math.max((value / max) * 100, 6);
+        const color = getCategoryColor(category);
         return (
           <li key={category}>
             <button
@@ -41,16 +44,12 @@ export function CategoryBreakdownList({ data }: CategoryBreakdownListProps) {
             >
               <span
                 className="absolute inset-y-0 left-0 opacity-15"
-                style={{ width: `${percentOfMax}%`, backgroundColor: CATEGORY_COLORS[category] }}
+                style={{ width: `${percentOfMax}%`, backgroundColor: color }}
                 aria-hidden
               />
               <span className="relative flex items-center gap-2 text-sm font-medium text-foreground">
-                <span
-                  className="h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ backgroundColor: CATEGORY_COLORS[category] }}
-                  aria-hidden
-                />
-                {EXPENSE_CATEGORY_LABELS[category]}
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden />
+                {getCategoryLabel(categories, category)}
               </span>
               <span className="tabular-nums-amount relative text-sm font-semibold text-foreground">
                 {formatBRL(value)}

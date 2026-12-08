@@ -10,12 +10,12 @@ import { Chip } from './ui/chip';
 import { Button } from './ui/button';
 import { Label } from './ui/label';
 import { useQuickExpense } from '../context/QuickExpenseContext';
-import { useExpenseMutations } from '../hooks/useFinance';
+import { useExpenseMutations, useFinanceBundle } from '../hooks/useFinance';
 import { formatBRL, parseAmount } from '../lib/finance';
-import { EXPENSE_CATEGORY_LABELS, OWNER_LABELS } from '../types/domain';
-import type { ExpenseCategory, Owner } from '../types/domain';
+import { getCategoryLabel, getCategoryOptions } from '../lib/categories';
+import { OWNER_LABELS } from '../types/domain';
+import type { Owner } from '../types/domain';
 
-const CATEGORIES = Object.keys(EXPENSE_CATEGORY_LABELS) as ExpenseCategory[];
 const OWNERS: Owner[] = ['casal', 'jo', 'joao'];
 
 function todayIso(): string {
@@ -25,9 +25,11 @@ function todayIso(): string {
 export function QuickExpenseDialog() {
   const { open, closeDialog } = useQuickExpense();
   const { create } = useExpenseMutations();
+  const { categories } = useFinanceBundle();
+  const categoryOptions = getCategoryOptions(categories);
 
   const [rawValue, setRawValue] = useState('');
-  const [category, setCategory] = useState<ExpenseCategory>('mercado');
+  const [category, setCategory] = useState('');
   const [paidBy, setPaidBy] = useState<Owner>('casal');
   const [date, setDate] = useState(todayIso());
   const [description, setDescription] = useState('');
@@ -35,14 +37,15 @@ export function QuickExpenseDialog() {
   useEffect(() => {
     if (open) {
       setRawValue('');
-      setCategory('mercado');
+      setCategory(getCategoryOptions(categories)[0]?.value ?? '');
       setPaidBy('casal');
       setDate(todayIso());
       setDescription('');
     }
-  }, [open]);
+  }, [open, categories]);
 
   const amount = parseAmount(rawValue);
+  const categoryLabel = getCategoryLabel(categories, category);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -50,7 +53,7 @@ export function QuickExpenseDialog() {
     create.mutate(
       {
         date,
-        description: description.trim() || EXPENSE_CATEGORY_LABELS[category],
+        description: description.trim() || categoryLabel,
         category,
         amount,
         paidBy,
@@ -89,13 +92,9 @@ export function QuickExpenseDialog() {
           <div className="space-y-2">
             <Label>Categoria</Label>
             <div className="flex flex-wrap gap-2">
-              {CATEGORIES.map((cat) => (
-                <Chip
-                  key={cat}
-                  selected={category === cat}
-                  onClick={() => setCategory(cat)}
-                >
-                  {EXPENSE_CATEGORY_LABELS[cat]}
+              {categoryOptions.map((opt) => (
+                <Chip key={opt.value} selected={category === opt.value} onClick={() => setCategory(opt.value)}>
+                  {opt.label}
                 </Chip>
               ))}
             </div>
@@ -130,7 +129,7 @@ export function QuickExpenseDialog() {
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={EXPENSE_CATEGORY_LABELS[category]}
+                placeholder={categoryLabel}
                 className="flex h-11 w-full rounded-xl border border-input bg-card px-3.5 text-base text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
               />
             </div>

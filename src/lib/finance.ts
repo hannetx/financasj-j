@@ -423,11 +423,36 @@ export function getPersonBreakdown(
 // Categorias (dashboard)
 // ---------------------------------------------------------------------------
 
+/** Soma os valores de uma conta no mês nas categorias certas: usa a categoria de cada
+ * item da fatura quando há itens detalhados, senão a categoria da própria conta. */
+function addBillToCategoryTotals(
+  result: Record<string, number>,
+  bill: Bill,
+  month: MonthKey,
+  entries: BillEntry[],
+): void {
+  if (!isBillActiveInMonth(bill, month)) return;
+  const entry = entries.find((e) => e.billId === bill.id && e.month === month);
+  if (entry?.items && entry.items.length > 0) {
+    for (const item of entry.items) {
+      const category = item.category || bill.category;
+      result[category] = (result[category] ?? 0) + item.amount;
+    }
+    return;
+  }
+  const amount = billAmountForMonth(bill, month, entries);
+  result[bill.category] = (result[bill.category] ?? 0) + amount;
+}
+
+/** Contas fixas + gastos variáveis por categoria num mês (itens de fatura contam com sua própria categoria). */
 export function expensesByCategoryForMonth(
+  bills: Bill[],
+  entries: BillEntry[],
   expenses: Expense[],
   month: MonthKey,
 ): Record<string, number> {
   const result: Record<string, number> = {};
+  for (const bill of bills) addBillToCategoryTotals(result, bill, month, entries);
   for (const e of expenses) {
     if (dateToMonthKey(e.date) !== month) continue;
     result[e.category] = (result[e.category] ?? 0) + e.amount;
@@ -435,17 +460,31 @@ export function expensesByCategoryForMonth(
   return result;
 }
 
-/** Gastos variáveis por categoria, somados no ano inteiro (jan-dez). */
+/** Contas fixas + gastos variáveis por categoria, somados no ano inteiro (jan-dez). */
 export function expensesByCategoryForYear(
+  bills: Bill[],
+  entries: BillEntry[],
   expenses: Expense[],
   year: number,
 ): Record<string, number> {
   const result: Record<string, number> = {};
+  for (let m = 1; m <= 12; m++) {
+    addBillsToCategoryTotalsForMonth(result, bills, entries, monthKeyOf(year, m));
+  }
   for (const e of expenses) {
     if (!e.date.startsWith(`${year}-`)) continue;
     result[e.category] = (result[e.category] ?? 0) + e.amount;
   }
   return result;
+}
+
+function addBillsToCategoryTotalsForMonth(
+  result: Record<string, number>,
+  bills: Bill[],
+  entries: BillEntry[],
+  month: MonthKey,
+): void {
+  for (const bill of bills) addBillToCategoryTotals(result, bill, month, entries);
 }
 
 // ---------------------------------------------------------------------------

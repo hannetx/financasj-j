@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Bill, BillEntry, Expense, Income } from '../types/domain';
 import {
+  expensesByCategoryForMonth,
   expensesByCategoryForYear,
   getAvailableYears,
   getMonthSummary,
@@ -173,11 +174,45 @@ describe('parseAmount', () => {
 });
 
 describe('expensesByCategoryForYear', () => {
-  it('soma os dois gastos de dezembro/2026 nas categorias certas, e nada em outro ano', () => {
-    const byYear = expensesByCategoryForYear(seedExpenses(), 2026);
+  it('soma contas fixas e gastos variáveis nas categorias certas, e nada em outro ano', () => {
+    const byYear = expensesByCategoryForYear(seedBills(), [], seedExpenses(), 2026);
     expect(byYear.mercado).toBe(600);
     expect(byYear.acougue).toBe(320);
-    expect(expensesByCategoryForYear(seedExpenses(), 2027)).toEqual({});
+    expect(byYear.cartoes).toBeCloseTo(496.12 * 12 + 496.72 * 12 + 759.65 * 12 + 300 * 12 + 400 * 12, 2);
+
+    const byOtherYear = expensesByCategoryForYear(seedBills(), [], seedExpenses(), 2027);
+    expect(byOtherYear.mercado).toBeUndefined();
+    expect(byOtherYear.acougue).toBeUndefined();
+  });
+});
+
+describe('expensesByCategoryForMonth', () => {
+  it('conta sem itens entra na categoria da própria conta', () => {
+    const byMonth = expensesByCategoryForMonth(seedBills(), [], seedExpenses(), '2026-12');
+    expect(byMonth.cartoes).toBeCloseTo(496.12 + 496.72 + 759.65 + 300 + 400, 2);
+  });
+
+  it('conta com itens detalhados usa a categoria de cada item, não a da conta', () => {
+    const bills: Bill[] = [
+      { id: 'b1', active: true, name: 'Tia Lídia (cartão)', category: 'cartoes', owner: 'casal', dueDay: 5, expectedAmount: 496.12 },
+    ];
+    const entries: BillEntry[] = [
+      {
+        id: 'bl1',
+        billId: 'b1',
+        month: '2026-12',
+        amount: 496.12,
+        status: 'pendente',
+        items: [
+          { id: 'it1', description: 'Material inglês', amount: 155, category: 'educacao' },
+          { id: 'it2', description: 'Mercado', amount: 341.12, category: 'mercado' },
+        ],
+      },
+    ];
+    const byMonth = expensesByCategoryForMonth(bills, entries, [], '2026-12');
+    expect(byMonth.educacao).toBeCloseTo(155, 2);
+    expect(byMonth.mercado).toBeCloseTo(341.12, 2);
+    expect(byMonth.cartoes).toBeUndefined();
   });
 });
 

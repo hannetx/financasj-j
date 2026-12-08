@@ -1,22 +1,15 @@
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { EXPENSE_CATEGORY_LABELS, type ExpenseCategory } from '../../types/domain';
+import type { Category } from '../../types/domain';
 import { formatBRL } from '../../lib/finance';
-
-export const CATEGORY_COLORS: Record<ExpenseCategory, string> = {
-  mercado: '#6366f1',
-  acougue: '#ec4899',
-  ifood: '#f59e0b',
-  lazer: '#06b6d4',
-  transporte: '#8b5cf6',
-  saude: '#14b8a6',
-  outros: '#94a3b8',
-};
+import { getCategoryLabel } from '../../lib/categories';
+import { getCategoryColor } from '../../lib/categoryColor';
 
 interface CategoryDonutChartProps {
   data: Record<string, number>;
+  categories: Category[];
 }
 
-export function CategoryDonutChart({ data }: CategoryDonutChartProps) {
+export function CategoryDonutChart({ data, categories }: CategoryDonutChartProps) {
   const entries = Object.entries(data).filter(([, value]) => value > 0);
   const total = entries.reduce((sum, [, v]) => sum + v, 0);
 
@@ -29,9 +22,9 @@ export function CategoryDonutChart({ data }: CategoryDonutChartProps) {
   }
 
   const chartData = entries.map(([category, value]) => ({
-    name: EXPENSE_CATEGORY_LABELS[category as ExpenseCategory] ?? category,
+    name: getCategoryLabel(categories, category),
     value,
-    color: CATEGORY_COLORS[category as ExpenseCategory] ?? '#94a3b8',
+    color: getCategoryColor(category),
   }));
 
   return (

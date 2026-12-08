@@ -4,10 +4,12 @@ import { formatBRL } from '../lib/finance';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import { EmptyState } from './ui/empty-state';
-import { BILL_CATEGORY_LABELS, OWNER_LABELS } from '../types/domain';
+import { OWNER_LABELS, type Category } from '../types/domain';
+import { getCategoryLabel } from '../lib/categories';
 
 interface UpcomingBillsListProps {
   items: UpcomingBill[];
+  categories: Category[];
   onMarkPaid: (item: UpcomingBill) => void;
   isSaving?: boolean;
 }
@@ -17,7 +19,7 @@ function formatDueDate(dueDate: string): string {
   return `${d}/${m}`;
 }
 
-export function UpcomingBillsList({ items, onMarkPaid, isSaving }: UpcomingBillsListProps) {
+export function UpcomingBillsList({ items, categories, onMarkPaid, isSaving }: UpcomingBillsListProps) {
   if (items.length === 0) {
     return (
       <EmptyState
@@ -35,7 +37,7 @@ export function UpcomingBillsList({ items, onMarkPaid, isSaving }: UpcomingBills
           <div className="min-w-0">
             <p className="truncate font-medium text-foreground">{item.bill.name}</p>
             <p className="text-xs text-muted-foreground">
-              {BILL_CATEGORY_LABELS[item.bill.category]} · {OWNER_LABELS[item.bill.owner]} · vence{' '}
+              {getCategoryLabel(categories, item.bill.category)} · {OWNER_LABELS[item.bill.owner]} · vence{' '}
               {formatDueDate(item.dueDate)}
             </p>
           </div>

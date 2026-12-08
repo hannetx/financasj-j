@@ -10,6 +10,7 @@ import {
   Receipt,
   RotateCcw,
   Sun,
+  Tags,
   Upload,
   Users,
 } from 'lucide-react';
@@ -23,6 +24,7 @@ const QUICK_LINKS = [
   { to: '/rendas', label: 'Rendas', icon: Banknote },
   { to: '/gastos', label: 'Gastos', icon: Receipt },
   { to: '/por-pessoa', label: 'Por pessoa', icon: Users },
+  { to: '/categorias', label: 'Categorias', icon: Tags },
 ];
 
 export function More() {
@@ -68,6 +70,21 @@ export function More() {
               <ChevronRight className="h-4 w-4 text-muted-foreground" />
             </Link>
           ))}
+        </CardContent>
+      </Card>
+
+      <Card className="hidden md:block">
+        <CardContent className="p-0">
+          <Link
+            to="/categorias"
+            className="flex items-center justify-between gap-2 px-4 py-3.5 text-sm font-medium text-foreground transition-colors hover:bg-accent/50"
+          >
+            <span className="flex items-center gap-2.5">
+              <Tags className="h-4 w-4 text-muted-foreground" />
+              Categorias
+            </span>
+            <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          </Link>
         </CardContent>
       </Card>
 

@@ -1,7 +1,25 @@
 // Dados de exemplo (dezembro/2026), usados na primeira vez que o app abre e
 // disponíveis a qualquer momento em Mais → Restaurar exemplo.
 
-import type { Bill, BillEntry, Expense, Income } from '../types/domain';
+import type { Bill, BillEntry, Category, Expense, Income } from '../types/domain';
+
+export function seedCategories(): Category[] {
+  const top = (id: string, name: string): Category => ({ id, name, parentId: null });
+  return [
+    top('moradia', 'Moradia'),
+    top('cartoes', 'Cartões'),
+    top('emprestimos', 'Empréstimos'),
+    top('educacao', 'Educação'),
+    top('telefonia_internet', 'Telefonia/Internet'),
+    top('mercado', 'Mercado'),
+    top('acougue', 'Açougue'),
+    top('ifood', 'iFood'),
+    top('lazer', 'Lazer'),
+    top('transporte', 'Transporte'),
+    top('saude', 'Saúde'),
+    top('outros', 'Outros'),
+  ];
+}
 
 export function seedBills(): Bill[] {
   const base = { active: true, endMonth: null as string | null };

@@ -9,11 +9,11 @@ import { SheetInput, SheetSelect, SheetTable, SheetTd, SheetTh } from '../compon
 import { useExpenseMutations, useFinanceBundle } from '../hooks/useFinance';
 import { useMonth } from '../context/MonthContext';
 import { dateToMonthKey, formatBRL, totalVariableForMonth } from '../lib/finance';
-import { EXPENSE_CATEGORY_LABELS, OWNER_LABELS } from '../types/domain';
-import type { Expense, ExpenseCategory, Owner } from '../types/domain';
+import { getCategoryOptions } from '../lib/categories';
+import { OWNER_LABELS } from '../types/domain';
+import type { Expense, Owner } from '../types/domain';
 import type { ExpenseInput } from '../context/DataContext';
 
-const CATEGORY_OPTIONS = Object.entries(EXPENSE_CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
 const OWNER_OPTIONS = Object.entries(OWNER_LABELS).map(([value, label]) => ({ value, label }));
 
 function expenseToInput(expense: Expense): ExpenseInput {
@@ -27,10 +27,11 @@ function todayIso(): string {
 
 export function Expenses() {
   const { month } = useMonth();
-  const { expenses, isLoading } = useFinanceBundle();
+  const { expenses, categories, isLoading } = useFinanceBundle();
   const { create, update, remove } = useExpenseMutations();
 
   const [showAll, setShowAll] = useState(false);
+  const categoryOptions = getCategoryOptions(categories);
 
   const visible = useMemo(() => {
     const list = showAll ? expenses : expenses.filter((e) => dateToMonthKey(e.date) === month);
@@ -45,7 +46,7 @@ export function Expenses() {
     create.mutate({
       date: todayIso(),
       description: 'Novo gasto',
-      category: 'outros',
+      category: categoryOptions[0]?.value ?? 'outros',
       amount: 0,
       paidBy: 'casal',
     });
@@ -139,8 +140,8 @@ export function Expenses() {
                 <SheetTd>
                   <SheetSelect
                     value={expense.category}
-                    options={CATEGORY_OPTIONS}
-                    onChange={(e) => patchExpense(expense, { category: e.target.value as ExpenseCategory })}
+                    options={categoryOptions}
+                    onChange={(e) => patchExpense(expense, { category: e.target.value })}
                   />
                 </SheetTd>
                 <SheetTd>

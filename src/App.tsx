@@ -7,6 +7,7 @@ import { Projection } from './pages/Projection';
 import { ByPerson } from './pages/ByPerson';
 import { Incomes } from './pages/Incomes';
 import { Expenses } from './pages/Expenses';
+import { Categories } from './pages/Categories';
 import { More } from './pages/More';
 
 export function App() {
@@ -20,6 +21,7 @@ export function App() {
         <Route path="por-pessoa" element={<ByPerson />} />
         <Route path="rendas" element={<Incomes />} />
         <Route path="gastos" element={<Expenses />} />
+        <Route path="categorias" element={<Categories />} />
         <Route path="mais" element={<More />} />
       </Route>
     </Routes>

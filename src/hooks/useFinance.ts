@@ -2,8 +2,8 @@
 // (bundle de dados + mutações com `.mutate(input, { onSuccess })`).
 
 import { useData } from '../context/DataContext';
-import type { BillInput, ExpenseInput, IncomeInput } from '../context/DataContext';
-import type { BillStatus, MonthKey } from '../types/domain';
+import type { BillEntryChanges, BillInput, CategoryInput, ExpenseInput, IncomeInput } from '../context/DataContext';
+import type { MonthKey } from '../types/domain';
 
 interface MutationOptions {
   onSuccess?: () => void;
@@ -20,8 +20,8 @@ function runMutation<T>(fn: (value: T) => void, value: T, options?: MutationOpti
 }
 
 export function useFinanceBundle() {
-  const { bills, billEntries, expenses, incomes } = useData();
-  return { bills, billEntries, expenses, incomes, isLoading: false, isError: false };
+  const { bills, billEntries, expenses, incomes, categories } = useData();
+  return { bills, billEntries, expenses, incomes, categories, isLoading: false, isError: false };
 }
 
 export function useBillMutations() {
@@ -54,7 +54,7 @@ export function useBillEntryMutation() {
       input: {
         billId: string;
         month: MonthKey;
-        changes: { amount?: number; status?: BillStatus };
+        changes: BillEntryChanges;
         fallbackAmount?: number;
       },
       options?: MutationOptions,
@@ -109,6 +109,29 @@ export function useIncomeMutations() {
     },
     remove: {
       mutate: (id: string, options?: MutationOptions) => runMutation(deleteIncome, id, options),
+      isPending: false,
+    },
+  };
+}
+
+export function useCategoryMutations() {
+  const { addCategory, updateCategory, deleteCategory } = useData();
+
+  return {
+    create: {
+      mutate: (input: CategoryInput, options?: MutationOptions) =>
+        runMutation(addCategory, input, options),
+      isPending: false,
+    },
+    update: {
+      mutate: (
+        { id, input }: { id: string; input: CategoryInput },
+        options?: MutationOptions,
+      ) => runMutation(() => updateCategory(id, input), undefined, options),
+      isPending: false,
+    },
+    remove: {
+      mutate: (id: string, options?: MutationOptions) => runMutation(deleteCategory, id, options),
       isPending: false,
     },
   };

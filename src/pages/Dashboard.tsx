@@ -30,7 +30,7 @@ import {
 
 export function Dashboard() {
   const { month } = useMonth();
-  const { bills, billEntries, expenses, incomes, isLoading } = useFinanceBundle();
+  const { bills, billEntries, expenses, incomes, categories, isLoading } = useFinanceBundle();
   const markPaid = useBillEntryMutation();
   const referenceDate = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -44,8 +44,8 @@ export function Dashboard() {
   const { year } = splitMonthKey(month);
   const summary = getMonthSummary(bills, billEntries, expenses, incomes, month);
   const upcoming = getUpcomingBills(bills, billEntries, referenceDate, 7);
-  const categoryTotalsMonth = expensesByCategoryForMonth(expenses, month);
-  const categoryTotalsYear = expensesByCategoryForYear(expenses, year);
+  const categoryTotalsMonth = expensesByCategoryForMonth(bills, billEntries, expenses, month);
+  const categoryTotalsYear = expensesByCategoryForYear(bills, billEntries, expenses, year);
   const yearSeries = monthlyIncomeExpenseForYear(bills, billEntries, expenses, incomes, year);
   const expenseHistory = lastMonthsTotals(bills, billEntries, expenses, month, 6).map((m) => m.total);
   const sobraHistory = yearSeries
@@ -138,6 +138,7 @@ export function Dashboard() {
         <CardContent className="pt-0">
           <UpcomingBillsList
             items={upcoming}
+            categories={categories}
             isSaving={markPaid.isPending}
             onMarkPaid={(item) =>
               markPaid.mutate({
@@ -164,7 +165,7 @@ export function Dashboard() {
             <CardTitle>Despesas no mês</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            <CategoryDonutChart data={categoryTotalsMonth} />
+            <CategoryDonutChart data={categoryTotalsMonth} categories={categories} />
           </CardContent>
         </Card>
         <Card>
@@ -172,7 +173,7 @@ export function Dashboard() {
             <CardTitle>Despesas no ano</CardTitle>
           </CardHeader>
           <CardContent className="pt-0">
-            <CategoryDonutChart data={categoryTotalsYear} />
+            <CategoryDonutChart data={categoryTotalsYear} categories={categories} />
           </CardContent>
         </Card>
       </div>
@@ -182,14 +183,14 @@ export function Dashboard() {
           <CardTitle>Participação na base anual</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <CategoryShareRings data={categoryTotalsYear} />
+          <CategoryShareRings data={categoryTotalsYear} categories={categories} />
         </CardContent>
       </Card>
 
       <Card>
         <SectionHeader title="Detalhamento de despesas" linkTo="/gastos" linkLabel="Editar gastos" />
         <CardContent className="pt-0">
-          <CategoryBreakdownList data={categoryTotalsMonth} />
+          <CategoryBreakdownList data={categoryTotalsMonth} categories={categories} />
         </CardContent>
       </Card>
 

@@ -1,19 +1,26 @@
 import { useMemo, useState } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ListPlus, Plus, Trash2 } from 'lucide-react';
 import { PageMonthHeader } from '../components/year-month-nav';
 import { Button } from '../components/ui/button';
 import { Chip } from '../components/ui/chip';
 import { Skeleton } from '../components/ui/skeleton';
 import { EmptyState } from '../components/ui/empty-state';
 import { SheetCheckbox, SheetInput, SheetSelect, SheetTable, SheetTd, SheetTh } from '../components/ui/sheet-cell';
+import { BillEntryDetailsDialog } from '../components/bill-entry-details-dialog';
 import { useMonth } from '../context/MonthContext';
 import { useBillEntryMutation, useBillMutations, useFinanceBundle } from '../hooks/useFinance';
-import { billAmountForMonth, billStatusForMonth, formatBRL, totalFixedForMonth } from '../lib/finance';
-import { BILL_CATEGORY_LABELS, OWNER_LABELS } from '../types/domain';
-import type { Bill, BillCategory, Owner } from '../types/domain';
+import {
+  billAmountForMonth,
+  billStatusForMonth,
+  formatBRL,
+  formatMonthLabel,
+  totalFixedForMonth,
+} from '../lib/finance';
+import { getCategoryOptions } from '../lib/categories';
+import { OWNER_LABELS } from '../types/domain';
+import type { Bill, Owner } from '../types/domain';
 import type { BillInput } from '../context/DataContext';
 
-const CATEGORY_OPTIONS = Object.entries(BILL_CATEGORY_LABELS).map(([value, label]) => ({ value, label }));
 const OWNER_OPTIONS = Object.entries(OWNER_LABELS).map(([value, label]) => ({ value, label }));
 const OWNER_FILTERS: Array<Owner | 'todos'> = ['todos', 'jo', 'joao', 'casal'];
 
@@ -24,11 +31,14 @@ function billToInput(bill: Bill): BillInput {
 
 export function Bills() {
   const { month } = useMonth();
-  const { bills, billEntries, isLoading } = useFinanceBundle();
+  const { bills, billEntries, categories, isLoading } = useFinanceBundle();
   const { create, update, remove } = useBillMutations();
   const markEntry = useBillEntryMutation();
 
   const [ownerFilter, setOwnerFilter] = useState<Owner | 'todos'>('todos');
+  const [detailsBill, setDetailsBill] = useState<Bill | null>(null);
+
+  const categoryOptions = getCategoryOptions(categories);
 
   const filteredBills = useMemo(
     () => (ownerFilter === 'todos' ? bills : bills.filter((b) => b.owner === ownerFilter)),
@@ -42,7 +52,7 @@ export function Bills() {
   function addRow() {
     create.mutate({
       name: 'Nova conta',
-      category: 'outros',
+      category: categoryOptions[0]?.value ?? 'outros',
       owner: 'casal',
       dueDay: 1,
       expectedAmount: 0,
@@ -65,6 +75,10 @@ export function Bills() {
       </div>
     );
   }
+
+  const detailsEntry = detailsBill
+    ? billEntries.find((e) => e.billId === detailsBill.id && e.month === month)
+    : undefined;
 
   return (
     <div className="space-y-5">
@@ -123,6 +137,9 @@ export function Bills() {
             {filteredBills.map((bill) => {
               const amount = billAmountForMonth(bill, month, billEntries);
               const status = billStatusForMonth(bill, month, billEntries);
+              const entry = billEntries.find((e) => e.billId === bill.id && e.month === month);
+              const hasItems = !!entry?.items && entry.items.length > 0;
+              const hasNote = !!entry?.note;
               return (
                 <tr key={bill.id}>
                   <SheetTd className="min-w-[10rem]">
@@ -134,8 +151,8 @@ export function Bills() {
                   <SheetTd>
                     <SheetSelect
                       value={bill.category}
-                      options={CATEGORY_OPTIONS}
-                      onChange={(e) => patchBill(bill, { category: e.target.value as BillCategory })}
+                      options={categoryOptions}
+                      onChange={(e) => patchBill(bill, { category: e.target.value })}
                     />
                   </SheetTd>
                   <SheetTd>
@@ -166,21 +183,36 @@ export function Bills() {
                     />
                   </SheetTd>
                   <SheetTd>
-                    <SheetInput
-                      type="number"
-                      min={0}
-                      step="0.01"
-                      className="w-28 text-right tabular-nums-amount"
-                      value={amount}
-                      onChange={(e) =>
-                        markEntry.mutate({
-                          billId: bill.id,
-                          month,
-                          changes: { amount: Number(e.target.value) || 0 },
-                          fallbackAmount: bill.expectedAmount,
-                        })
-                      }
-                    />
+                    <div className="flex items-center gap-1">
+                      <SheetInput
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        disabled={hasItems}
+                        title={hasItems ? 'Calculado a partir dos itens da fatura' : undefined}
+                        className="w-28 text-right tabular-nums-amount disabled:opacity-70"
+                        value={amount}
+                        onChange={(e) =>
+                          markEntry.mutate({
+                            billId: bill.id,
+                            month,
+                            changes: { amount: Number(e.target.value) || 0 },
+                            fallbackAmount: bill.expectedAmount,
+                          })
+                        }
+                      />
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Detalhar fatura do mês"
+                        title="Itens e anotações da fatura"
+                        onClick={() => setDetailsBill(bill)}
+                        className={hasItems || hasNote ? 'text-primary' : 'text-muted-foreground'}
+                      >
+                        <ListPlus className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </SheetTd>
                   <SheetTd>
                     <SheetSelect
@@ -229,6 +261,27 @@ export function Bills() {
             })}
           </tbody>
         </SheetTable>
+      )}
+
+      {detailsBill && (
+        <BillEntryDetailsDialog
+          open={!!detailsBill}
+          onOpenChange={(open) => !open && setDetailsBill(null)}
+          billName={detailsBill.name}
+          monthLabel={formatMonthLabel(month)}
+          defaultCategory={detailsBill.category}
+          categories={categories}
+          note={detailsEntry?.note}
+          items={detailsEntry?.items}
+          onSave={(changes) =>
+            markEntry.mutate({
+              billId: detailsBill.id,
+              month,
+              changes,
+              fallbackAmount: detailsBill.expectedAmount,
+            })
+          }
+        />
       )}
     </div>
   );

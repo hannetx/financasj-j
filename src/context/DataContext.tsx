@@ -21,6 +21,7 @@ import type {
   Category,
   Expense,
   Income,
+  IncomeEntry,
   MonthKey,
 } from '../types/domain';
 
@@ -35,6 +36,7 @@ interface StoredData {
   billEntries: BillEntry[];
   expenses: Expense[];
   incomes: Income[];
+  incomeEntries: IncomeEntry[];
   categories: Category[];
   splitDay: number;
 }
@@ -46,6 +48,7 @@ function seedData(): StoredData {
     billEntries: seedBillEntries(),
     expenses: seedExpenses(),
     incomes: seedIncomes(),
+    incomeEntries: [],
     categories: seedCategories(),
     splitDay: DEFAULT_SPLIT_DAY,
   };
@@ -60,6 +63,9 @@ function loadInitialData(): StoredData {
     if (!parsed || parsed.version !== STORAGE_VERSION) return seedData();
     if (!parsed.categories || parsed.categories.length === 0) {
       parsed.categories = seedCategories();
+    }
+    if (!Array.isArray(parsed.incomeEntries)) {
+      parsed.incomeEntries = [];
     }
     if (!parsed.splitDay || parsed.splitDay < 1 || parsed.splitDay > 28) {
       parsed.splitDay = DEFAULT_SPLIT_DAY;
@@ -124,6 +130,15 @@ function incomesToRows(incomes: Income[]) {
     incerta_desde: i.uncertainFrom ?? '',
     ate: i.endMonth ?? '',
     beneficio: i.isBenefit,
+  }));
+}
+
+function incomeEntriesToRows(entries: IncomeEntry[]) {
+  return entries.map((e) => ({
+    id: e.id,
+    renda_id: e.incomeId,
+    mes: e.month,
+    valor: e.amount,
   }));
 }
 
@@ -199,6 +214,15 @@ function rowsToIncomes(rows: Row[]): Income[] {
   }));
 }
 
+function rowsToIncomeEntries(rows: Row[]): IncomeEntry[] {
+  return rows.map((row) => ({
+    id: asStr(row.id) || newId(),
+    incomeId: asStr(row.renda_id),
+    month: asStr(row.mes),
+    amount: asNum(row.valor),
+  }));
+}
+
 function rowsToExpenses(rows: Row[]): Expense[] {
   return rows.map((row) => ({
     id: asStr(row.id) || newId(),
@@ -240,6 +264,7 @@ const UNIFIED_CSV_HEADERS = [
   'ativa',
   'ate',
   'conta_id',
+  'renda_id',
   'mes',
   'status',
   'nota',
@@ -266,6 +291,7 @@ function toUnifiedRows(
   bills: Bill[],
   billEntries: BillEntry[],
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   expenses: Expense[],
   categories: Category[],
 ): UnifiedRow[] {
@@ -274,6 +300,7 @@ function toUnifiedRows(
     ...billsToRows(bills).map((r) => ({ ...blankUnifiedRow('conta'), ...r })),
     ...billEntriesToRows(billEntries).map((r) => ({ ...blankUnifiedRow('lancamento'), ...r })),
     ...incomesToRows(incomes).map((r) => ({ ...blankUnifiedRow('renda'), ...r })),
+    ...incomeEntriesToRows(incomeEntries).map((r) => ({ ...blankUnifiedRow('renda_lancamento'), ...r })),
     ...expensesToRows(expenses).map((r) => ({ ...blankUnifiedRow('gasto'), ...r })),
   ];
 }
@@ -284,12 +311,14 @@ function fromUnifiedRows(rows: Row[]) {
   const contas = rows.filter((r) => norm(r.tabela) === 'conta');
   const lancamentos = rows.filter((r) => norm(r.tabela) === 'lancamento');
   const rendas = rows.filter((r) => norm(r.tabela) === 'renda');
+  const rendaLancamentos = rows.filter((r) => norm(r.tabela) === 'renda_lancamento');
   const gastos = rows.filter((r) => norm(r.tabela) === 'gasto');
   return {
     categories: categorias.length > 0 ? rowsToCategories(categorias) : seedCategories(),
     bills: rowsToBills(contas),
     billEntries: rowsToBillEntries(lancamentos),
     incomes: rowsToIncomes(rendas),
+    incomeEntries: rowsToIncomeEntries(rendaLancamentos),
     expenses: rowsToExpenses(gastos),
   };
 }
@@ -301,11 +330,16 @@ export interface BillEntryChanges {
   items?: BillEntryItem[] | null;
 }
 
+export interface IncomeEntryChanges {
+  amount?: number;
+}
+
 interface DataContextValue {
   bills: Bill[];
   billEntries: BillEntry[];
   expenses: Expense[];
   incomes: Income[];
+  incomeEntries: IncomeEntry[];
   categories: Category[];
   splitDay: number;
 
@@ -327,6 +361,13 @@ interface DataContextValue {
   addIncome: (input: IncomeInput) => void;
   updateIncome: (id: string, input: IncomeInput) => void;
   deleteIncome: (id: string) => void;
+
+  upsertIncomeEntry: (
+    incomeId: string,
+    month: MonthKey,
+    changes: IncomeEntryChanges,
+    fallbackAmount?: number,
+  ) => void;
 
   addCategory: (input: CategoryInput) => void;
   updateCategory: (id: string, input: CategoryInput) => void;
@@ -422,8 +463,31 @@ export function DataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteIncome = useCallback((id: string) => {
-    setData((prev) => ({ ...prev, incomes: prev.incomes.filter((i) => i.id !== id) }));
+    setData((prev) => ({
+      ...prev,
+      incomes: prev.incomes.filter((i) => i.id !== id),
+      incomeEntries: prev.incomeEntries.filter((e) => e.incomeId !== id),
+    }));
   }, []);
+
+  const upsertIncomeEntry = useCallback(
+    (incomeId: string, month: MonthKey, changes: IncomeEntryChanges, fallbackAmount?: number) => {
+      setData((prev) => {
+        const existing = prev.incomeEntries.find((e) => e.incomeId === incomeId && e.month === month);
+        const amount = changes.amount ?? existing?.amount ?? fallbackAmount ?? 0;
+
+        if (existing) {
+          return {
+            ...prev,
+            incomeEntries: prev.incomeEntries.map((e) => (e.id === existing.id ? { ...e, amount } : e)),
+          };
+        }
+        const entry: IncomeEntry = { id: newId(), incomeId, month, amount };
+        return { ...prev, incomeEntries: [...prev.incomeEntries, entry] };
+      });
+    },
+    [],
+  );
 
   const addCategory = useCallback((input: CategoryInput) => {
     setData((prev) => ({ ...prev, categories: [...prev.categories, { id: newId(), ...input }] }));
@@ -469,6 +533,11 @@ export function DataProvider({ children }: { children: ReactNode }) {
         'LancamentosContas',
       );
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(incomesToRows(prev.incomes)), 'Rendas');
+      XLSX.utils.book_append_sheet(
+        wb,
+        XLSX.utils.json_to_sheet(incomeEntriesToRows(prev.incomeEntries)),
+        'LancamentosRendas',
+      );
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(expensesToRows(prev.expenses)), 'Gastos');
 
       const today = new Date().toISOString().slice(0, 10);
@@ -481,7 +550,14 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const exportCsv = useCallback(() => {
     setData((prev) => {
       const today = new Date().toISOString().slice(0, 10);
-      const rows = toUnifiedRows(prev.bills, prev.billEntries, prev.incomes, prev.expenses, prev.categories);
+      const rows = toUnifiedRows(
+        prev.bills,
+        prev.billEntries,
+        prev.incomes,
+        prev.incomeEntries,
+        prev.expenses,
+        prev.categories,
+      );
       const sheet = XLSX.utils.json_to_sheet(rows, { header: [...UNIFIED_CSV_HEADERS] });
       const csv = XLSX.utils.sheet_to_csv(sheet);
       downloadBlob(csv, `financas-jj-${today}.csv`, 'text/csv;charset=utf-8;');
@@ -499,6 +575,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const billsSheet = wb.Sheets['Contas'];
       const entriesSheet = wb.Sheets['LancamentosContas'];
       const incomesSheet = wb.Sheets['Rendas'];
+      const incomeEntriesSheet = wb.Sheets['LancamentosRendas'];
       const expensesSheet = wb.Sheets['Gastos'];
       if (!billsSheet || !incomesSheet || !expensesSheet) {
         throw new Error('Planilhas esperadas (Contas, Rendas, Gastos) não encontradas.');
@@ -510,9 +587,21 @@ export function DataProvider({ children }: { children: ReactNode }) {
       const bills = rowsToBills(XLSX.utils.sheet_to_json<Row>(billsSheet));
       const billEntries = entriesSheet ? rowsToBillEntries(XLSX.utils.sheet_to_json<Row>(entriesSheet)) : [];
       const incomes = rowsToIncomes(XLSX.utils.sheet_to_json<Row>(incomesSheet));
+      const incomeEntries = incomeEntriesSheet
+        ? rowsToIncomeEntries(XLSX.utils.sheet_to_json<Row>(incomeEntriesSheet))
+        : [];
       const expenses = rowsToExpenses(XLSX.utils.sheet_to_json<Row>(expensesSheet));
 
-      setData((prev) => ({ version: STORAGE_VERSION, bills, billEntries, expenses, incomes, categories, splitDay: prev.splitDay }));
+      setData((prev) => ({
+        version: STORAGE_VERSION,
+        bills,
+        billEntries,
+        expenses,
+        incomes,
+        incomeEntries,
+        categories,
+        splitDay: prev.splitDay,
+      }));
       toast.success('Dados importados do Excel.');
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'formato não reconhecido';
@@ -535,8 +624,17 @@ export function DataProvider({ children }: { children: ReactNode }) {
         throw new Error('Coluna "tabela" não encontrada.');
       }
 
-      const { bills, billEntries, incomes, expenses, categories } = fromUnifiedRows(rows);
-      setData((prev) => ({ version: STORAGE_VERSION, bills, billEntries, incomes, expenses, categories, splitDay: prev.splitDay }));
+      const { bills, billEntries, incomes, incomeEntries, expenses, categories } = fromUnifiedRows(rows);
+      setData((prev) => ({
+        version: STORAGE_VERSION,
+        bills,
+        billEntries,
+        incomes,
+        incomeEntries,
+        expenses,
+        categories,
+        splitDay: prev.splitDay,
+      }));
       toast.success('Dados importados do CSV.');
     } catch (err) {
       const reason = err instanceof Error ? err.message : 'formato não reconhecido';
@@ -560,6 +658,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       billEntries: data.billEntries,
       expenses: data.expenses,
       incomes: data.incomes,
+      incomeEntries: data.incomeEntries,
       categories: data.categories,
       splitDay: data.splitDay,
       addBill,
@@ -572,6 +671,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addIncome,
       updateIncome,
       deleteIncome,
+      upsertIncomeEntry,
       addCategory,
       updateCategory,
       deleteCategory,
@@ -594,6 +694,7 @@ export function DataProvider({ children }: { children: ReactNode }) {
       addIncome,
       updateIncome,
       deleteIncome,
+      upsertIncomeEntry,
       addCategory,
       updateCategory,
       deleteCategory,

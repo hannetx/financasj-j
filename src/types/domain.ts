@@ -71,6 +71,14 @@ export interface Income {
   isBenefit: boolean;
 }
 
+/** Valor de uma renda num mês específico (ex.: renda variável tipo cashback de cartão). */
+export interface IncomeEntry {
+  id: string;
+  incomeId: string;
+  month: MonthKey;
+  amount: number;
+}
+
 export const OWNER_LABELS: Record<Owner, string> = {
   jo: 'Jô',
   joao: 'João',

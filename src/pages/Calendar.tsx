@@ -12,11 +12,11 @@ const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 export function Calendar() {
   const { month } = useMonth();
-  const { bills, billEntries, incomes, splitDay, isLoading } = useFinanceBundle();
+  const { bills, billEntries, incomes, incomeEntries, splitDay, isLoading } = useFinanceBundle();
 
   const events = useMemo(
-    () => getCashFlowEvents(bills, billEntries, incomes, month),
-    [bills, billEntries, incomes, month],
+    () => getCashFlowEvents(bills, billEntries, incomes, incomeEntries, month),
+    [bills, billEntries, incomes, incomeEntries, month],
   );
 
   const eventsByDay = useMemo(() => {
@@ -41,8 +41,8 @@ export function Calendar() {
   }, [events]);
 
   const splitFlow = useMemo(
-    () => getSplitDayCashFlow(bills, billEntries, incomes, month, {}, splitDay),
-    [bills, billEntries, incomes, month, splitDay],
+    () => getSplitDayCashFlow(bills, billEntries, incomes, incomeEntries, month, {}, splitDay),
+    [bills, billEntries, incomes, incomeEntries, month, splitDay],
   );
 
   if (isLoading) {

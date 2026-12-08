@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Bill, BillEntry, Expense, Income } from '../types/domain';
+import type { Bill, BillEntry, Expense, Income, IncomeEntry } from '../types/domain';
 import {
   billAmountForMonth,
   expensesByCategoryForMonth,
@@ -8,6 +8,7 @@ import {
   getMonthSummary,
   getSplitDayCashFlow,
   getUpcomingBills,
+  incomeAmountForMonth,
   monthlyIncomeExpenseForYear,
   parseAmount,
 } from './finance';
@@ -63,7 +64,7 @@ function seedExpenses(): Expense[] {
 // ---------------------------------------------------------------------------
 
 describe('getMonthSummary — dezembro/2026 (seed)', () => {
-  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2026-12');
+  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), [], '2026-12');
 
   it('renda em dinheiro é R$ 7.850,00', () => {
     expect(summary.incomeCash).toBeCloseTo(7850.0, 2);
@@ -88,7 +89,7 @@ describe('getMonthSummary — dezembro/2026 (seed)', () => {
 });
 
 describe('getMonthSummary — janeiro/2027 (Seguro encerrado, Vértice ligada)', () => {
-  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2027-01', {
+  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), [], '2027-01', {
     useEstimatedVariable: true,
   });
 
@@ -107,7 +108,7 @@ describe('getMonthSummary — janeiro/2027 (Seguro encerrado, Vértice ligada)',
 });
 
 describe('getMonthSummary — janeiro/2027 (Vértice desligada no simulador)', () => {
-  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2027-01', {
+  const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), [], '2027-01', {
     useEstimatedVariable: true,
     toggles: { i3: false, i4: false },
   });
@@ -257,19 +258,74 @@ describe('billAmountForMonth', () => {
     ];
     expect(billAmountForMonth(bill, '2026-12', entries)).toBe(1050);
   });
+
+  it('editar o valor de um mês futuro não muda o valor do mês atual (ex.: Nubank)', () => {
+    const nubank: Bill = { ...bill, id: 'b5', name: 'Nubank Jô' };
+    // Dezembro (mês atual) já tem lançamento real registrado.
+    const entries: BillEntry[] = [
+      { id: 'e1', billId: 'b5', month: '2026-12', amount: 759.65, status: 'pago' },
+    ];
+    // Usuária preenche uma estimativa pra janeiro (mês futuro) sem tocar em dezembro.
+    const withJaneiro: BillEntry[] = [
+      ...entries,
+      { id: 'e2', billId: 'b5', month: '2027-01', amount: 900, status: 'pendente' },
+    ];
+    expect(billAmountForMonth(nubank, '2026-12', withJaneiro)).toBe(759.65);
+    expect(billAmountForMonth(nubank, '2027-01', withJaneiro)).toBe(900);
+  });
+});
+
+describe('incomeAmountForMonth', () => {
+  const income: Income = {
+    id: 'i1',
+    name: 'Cartão (cashback)',
+    owner: 'casal',
+    amount: 100,
+    day: 10,
+    kind: 'fixa',
+    isBenefit: false,
+  };
+
+  it('usa o valor informado na criação quando não há nenhum lançamento', () => {
+    expect(incomeAmountForMonth(income, '2026-12', [])).toBe(100);
+  });
+
+  it('usa o lançamento do próprio mês quando existe', () => {
+    const entries: IncomeEntry[] = [
+      { id: 'e1', incomeId: 'i1', month: '2026-12', amount: 150 },
+    ];
+    expect(incomeAmountForMonth(income, '2026-12', entries)).toBe(150);
+  });
+
+  it('repete o valor do lançamento anterior mais recente quando o mês não tem lançamento', () => {
+    const entries: IncomeEntry[] = [
+      { id: 'e1', incomeId: 'i1', month: '2026-10', amount: 120 },
+      { id: 'e2', incomeId: 'i1', month: '2026-11', amount: 140 },
+    ];
+    expect(incomeAmountForMonth(income, '2026-12', entries)).toBe(140);
+  });
+
+  it('editar o valor de um mês futuro não muda o valor do mês atual', () => {
+    const entries: IncomeEntry[] = [
+      { id: 'e1', incomeId: 'i1', month: '2026-12', amount: 150 },
+      { id: 'e2', incomeId: 'i1', month: '2027-01', amount: 200 },
+    ];
+    expect(incomeAmountForMonth(income, '2026-12', entries)).toBe(150);
+    expect(incomeAmountForMonth(income, '2027-01', entries)).toBe(200);
+  });
 });
 
 describe('monthlyIncomeExpenseForYear', () => {
   it('dezembro/2026 bate com a sobra calculada por getMonthSummary', () => {
-    const months = monthlyIncomeExpenseForYear(seedBills(), [], seedExpenses(), seedIncomes(), 2026);
+    const months = monthlyIncomeExpenseForYear(seedBills(), [], seedExpenses(), seedIncomes(), [], 2026);
     const dec = months.find((m) => m.month === '2026-12')!;
-    const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), '2026-12');
+    const summary = getMonthSummary(seedBills(), [], seedExpenses(), seedIncomes(), [], '2026-12');
     expect(dec.income).toBe(summary.incomeCash);
     expect(dec.expense).toBeCloseTo(summary.fixedTotal + summary.variableTotal, 2);
   });
 
   it('retorna os 12 meses do ano, de janeiro a dezembro', () => {
-    const months = monthlyIncomeExpenseForYear(seedBills(), [], seedExpenses(), seedIncomes(), 2026);
+    const months = monthlyIncomeExpenseForYear(seedBills(), [], seedExpenses(), seedIncomes(), [], 2026);
     expect(months).toHaveLength(12);
     expect(months[0].month).toBe('2026-01');
     expect(months[11].month).toBe('2026-12');
@@ -300,7 +356,7 @@ describe('getSplitDayCashFlow', () => {
   ];
 
   it('separa renda e contas em até-o-dia-20 (inclusive) e depois do dia 20', () => {
-    const result = getSplitDayCashFlow(bills, [], incomes, '2026-12');
+    const result = getSplitDayCashFlow(bills, [], incomes, [], '2026-12');
     expect(result.splitDay).toBe(20);
     // antes do dia 20: salário parte 1 (dia 5) entra; aluguel (dia 10) vence
     expect(result.before.income).toBeCloseTo(2000, 2);
@@ -316,7 +372,7 @@ describe('getSplitDayCashFlow', () => {
     const entries: BillEntry[] = [
       { id: 'e1', billId: 'b1', month: '2026-12', amount: 1234.56, status: 'pago' },
     ];
-    const result = getSplitDayCashFlow(bills, entries, incomes, '2026-12');
+    const result = getSplitDayCashFlow(bills, entries, incomes, [], '2026-12');
     expect(result.before.bills).toBeCloseTo(1234.56, 2);
   });
 });

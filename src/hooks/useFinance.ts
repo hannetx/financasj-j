@@ -2,7 +2,14 @@
 // (bundle de dados + mutações com `.mutate(input, { onSuccess })`).
 
 import { useData } from '../context/DataContext';
-import type { BillEntryChanges, BillInput, CategoryInput, ExpenseInput, IncomeInput } from '../context/DataContext';
+import type {
+  BillEntryChanges,
+  BillInput,
+  CategoryInput,
+  ExpenseInput,
+  IncomeEntryChanges,
+  IncomeInput,
+} from '../context/DataContext';
 import type { MonthKey } from '../types/domain';
 
 interface MutationOptions {
@@ -20,8 +27,18 @@ function runMutation<T>(fn: (value: T) => void, value: T, options?: MutationOpti
 }
 
 export function useFinanceBundle() {
-  const { bills, billEntries, expenses, incomes, categories, splitDay } = useData();
-  return { bills, billEntries, expenses, incomes, categories, splitDay, isLoading: false, isError: false };
+  const { bills, billEntries, expenses, incomes, incomeEntries, categories, splitDay } = useData();
+  return {
+    bills,
+    billEntries,
+    expenses,
+    incomes,
+    incomeEntries,
+    categories,
+    splitDay,
+    isLoading: false,
+    isError: false,
+  };
 }
 
 export function useBillMutations() {
@@ -61,6 +78,28 @@ export function useBillEntryMutation() {
     ) =>
       runMutation(
         () => upsertBillEntry(input.billId, input.month, input.changes, input.fallbackAmount),
+        undefined,
+        options,
+      ),
+    isPending: false,
+  };
+}
+
+export function useIncomeEntryMutation() {
+  const { upsertIncomeEntry } = useData();
+
+  return {
+    mutate: (
+      input: {
+        incomeId: string;
+        month: MonthKey;
+        changes: IncomeEntryChanges;
+        fallbackAmount?: number;
+      },
+      options?: MutationOptions,
+    ) =>
+      runMutation(
+        () => upsertIncomeEntry(input.incomeId, input.month, input.changes, input.fallbackAmount),
         undefined,
         options,
       ),

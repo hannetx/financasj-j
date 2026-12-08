@@ -6,6 +6,7 @@ import type {
   BillEntry,
   Expense,
   Income,
+  IncomeEntry,
   MonthKey,
   Owner,
 } from '../types/domain';
@@ -248,6 +249,29 @@ export function getUpcomingBills(
  * - é incerta E o mês é igual ou posterior a `uncertainFrom`.
  * Antes disso, uma renda incerta é tratada como certa (conta normalmente).
  */
+/**
+ * Valor de uma renda no mês: usa o lançamento real desse mês se existir; senão,
+ * repete o valor do lançamento real mais recente anterior (o valor "pega" até
+ * ser alterado de novo); se a renda ainda não tem nenhum lançamento, usa o
+ * valor informado na criação dela. Mesma lógica de `billAmountForMonth`, útil
+ * pra rendas variáveis (ex.: cashback de cartão) sem afetar meses já lançados.
+ */
+export function incomeAmountForMonth(
+  income: Income,
+  month: MonthKey,
+  entries: IncomeEntry[],
+): number {
+  const entry = entries.find((e) => e.incomeId === income.id && e.month === month);
+  if (entry) return entry.amount;
+
+  const priorEntries = entries
+    .filter((e) => e.incomeId === income.id && compareMonthKeys(e.month, month) < 0)
+    .sort((a, b) => compareMonthKeys(b.month, a.month));
+  if (priorEntries.length > 0) return priorEntries[0].amount;
+
+  return income.amount;
+}
+
 export function isIncomeToggleable(income: Income, month: MonthKey): boolean {
   if (income.kind === 'temporaria') return true;
   if (income.kind === 'incerta' && income.uncertainFrom) {
@@ -275,24 +299,26 @@ export function isIncomeActiveInMonth(
 
 export function totalIncomeCashForMonth(
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   month: MonthKey,
   toggles: Record<string, boolean> = {},
 ): number {
   return incomes
     .filter((i) => !i.isBenefit)
     .filter((i) => isIncomeActiveInMonth(i, month, toggles))
-    .reduce((sum, i) => sum + i.amount, 0);
+    .reduce((sum, i) => sum + incomeAmountForMonth(i, month, incomeEntries), 0);
 }
 
 export function totalBenefitsForMonth(
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   month: MonthKey,
   toggles: Record<string, boolean> = {},
 ): number {
   return incomes
     .filter((i) => i.isBenefit)
     .filter((i) => isIncomeActiveInMonth(i, month, toggles))
-    .reduce((sum, i) => sum + i.amount, 0);
+    .reduce((sum, i) => sum + incomeAmountForMonth(i, month, incomeEntries), 0);
 }
 
 // ---------------------------------------------------------------------------
@@ -372,12 +398,13 @@ export function getMonthSummary(
   entries: BillEntry[],
   expenses: Expense[],
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   month: MonthKey,
   options: MonthSummaryOptions = {},
 ): MonthSummary {
   const toggles = options.toggles ?? {};
-  const incomeCash = totalIncomeCashForMonth(incomes, month, toggles);
-  const benefits = totalBenefitsForMonth(incomes, month, toggles);
+  const incomeCash = totalIncomeCashForMonth(incomes, incomeEntries, month, toggles);
+  const benefits = totalBenefitsForMonth(incomes, incomeEntries, month, toggles);
   const fixedTotal = totalFixedForMonth(bills, entries, month);
   const fixedPaid = totalPaidForMonth(bills, entries, month);
   const fixedPending = totalPendingForMonth(bills, entries, month);
@@ -411,6 +438,7 @@ export function getPersonBreakdown(
   bills: Bill[],
   entries: BillEntry[],
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   month: MonthKey,
   toggles: Record<string, boolean> = {},
 ): PersonBreakdown {
@@ -425,7 +453,7 @@ export function getPersonBreakdown(
   for (const income of incomes) {
     if (income.isBenefit) continue;
     if (!isIncomeActiveInMonth(income, month, toggles)) continue;
-    incomesByOwner[income.owner] += income.amount;
+    incomesByOwner[income.owner] += incomeAmountForMonth(income, month, incomeEntries);
   }
 
   return { bills: billsByOwner, incomes: incomesByOwner };
@@ -518,13 +546,14 @@ export function monthlyIncomeExpenseForYear(
   entries: BillEntry[],
   expenses: Expense[],
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   year: number,
   toggles: Record<string, boolean> = {},
 ): MonthlyIncomeExpense[] {
   const result: MonthlyIncomeExpense[] = [];
   for (let m = 1; m <= 12; m++) {
     const month = monthKeyOf(year, m);
-    const income = totalIncomeCashForMonth(incomes, month, toggles);
+    const income = totalIncomeCashForMonth(incomes, incomeEntries, month, toggles);
     const expense = totalFixedForMonth(bills, entries, month) + totalVariableForMonth(expenses, month);
     result.push({ month, income, expense });
   }
@@ -578,6 +607,7 @@ export function getCashFlowEvents(
   bills: Bill[],
   entries: BillEntry[],
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   month: MonthKey,
   toggles: Record<string, boolean> = {},
 ): CashFlowEvent[] {
@@ -590,7 +620,7 @@ export function getCashFlowEvents(
       day: effectiveDueDay(income.day, month),
       type: 'renda',
       label: income.name,
-      amount: income.amount,
+      amount: incomeAmountForMonth(income, month, incomeEntries),
     });
   }
 
@@ -634,11 +664,12 @@ export function getSplitDayCashFlow(
   bills: Bill[],
   entries: BillEntry[],
   incomes: Income[],
+  incomeEntries: IncomeEntry[],
   month: MonthKey,
   toggles: Record<string, boolean> = {},
   splitDay = 20,
 ): SplitDayCashFlow {
-  const events = getCashFlowEvents(bills, entries, incomes, month, toggles);
+  const events = getCashFlowEvents(bills, entries, incomes, incomeEntries, month, toggles);
 
   const before: HalfMonthFlow = { income: 0, bills: 0, balance: 0 };
   const after: HalfMonthFlow = { income: 0, bills: 0, balance: 0 };

@@ -11,12 +11,13 @@ import {
   formatBRL,
   formatMonthLabel,
   getMonthSummary,
+  incomeAmountForMonth,
   isIncomeToggleable,
 } from '../lib/finance';
 import { cn } from '../lib/utils';
 
 export function Projection() {
-  const { bills, billEntries, expenses, incomes, isLoading } = useFinanceBundle();
+  const { bills, billEntries, expenses, incomes, incomeEntries, isLoading } = useFinanceBundle();
   const [toggles, setToggles] = useState<Record<string, boolean>>({});
 
   const months = useMemo(() => {
@@ -73,7 +74,7 @@ export function Projection() {
                   </Label>
                   <p className="text-xs text-muted-foreground">
                     {income.kind === 'incerta' ? 'Renda incerta' : 'Renda temporária'} ·{' '}
-                    {formatBRL(income.amount)}
+                    {formatBRL(incomeAmountForMonth(income, months[0], incomeEntries))}
                   </p>
                 </div>
                 <Switch
@@ -91,7 +92,7 @@ export function Projection() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {months.map((month) => {
-          const summary = getMonthSummary(bills, billEntries, expenses, incomes, month, {
+          const summary = getMonthSummary(bills, billEntries, expenses, incomes, incomeEntries, month, {
             toggles,
             useEstimatedVariable: true,
           });

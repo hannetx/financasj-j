@@ -31,7 +31,8 @@ import {
 
 export function Dashboard() {
   const { month } = useMonth();
-  const { bills, billEntries, expenses, incomes, categories, splitDay, isLoading } = useFinanceBundle();
+  const { bills, billEntries, expenses, incomes, incomeEntries, categories, splitDay, isLoading } =
+    useFinanceBundle();
   const markPaid = useBillEntryMutation();
   const referenceDate = useMemo(() => {
     const today = new Date().toISOString().slice(0, 10);
@@ -43,12 +44,12 @@ export function Dashboard() {
   }
 
   const { year } = splitMonthKey(month);
-  const summary = getMonthSummary(bills, billEntries, expenses, incomes, month);
-  const splitFlow = getSplitDayCashFlow(bills, billEntries, incomes, month, {}, splitDay);
+  const summary = getMonthSummary(bills, billEntries, expenses, incomes, incomeEntries, month);
+  const splitFlow = getSplitDayCashFlow(bills, billEntries, incomes, incomeEntries, month, {}, splitDay);
   const upcoming = getUpcomingBills(bills, billEntries, referenceDate, 7);
   const categoryTotalsMonth = expensesByCategoryForMonth(bills, billEntries, expenses, month);
   const categoryTotalsYear = expensesByCategoryForYear(bills, billEntries, expenses, year);
-  const yearSeries = monthlyIncomeExpenseForYear(bills, billEntries, expenses, incomes, year);
+  const yearSeries = monthlyIncomeExpenseForYear(bills, billEntries, expenses, incomes, incomeEntries, year);
   const expenseHistory = lastMonthsTotals(bills, billEntries, expenses, month, 6).map((m) => m.total);
   const sobraHistory = yearSeries
     .filter((m) => m.month <= month)

@@ -11,7 +11,7 @@ const OWNERS: Owner[] = ['jo', 'joao', 'casal'];
 
 export function ByPerson() {
   const { month } = useMonth();
-  const { bills, billEntries, incomes, isLoading } = useFinanceBundle();
+  const { bills, billEntries, incomes, incomeEntries, isLoading } = useFinanceBundle();
 
   if (isLoading) {
     return (
@@ -24,7 +24,7 @@ export function ByPerson() {
     );
   }
 
-  const breakdown = getPersonBreakdown(bills, billEntries, incomes, month);
+  const breakdown = getPersonBreakdown(bills, billEntries, incomes, incomeEntries, month);
   const totalBills = OWNERS.reduce((s, o) => s + breakdown.bills[o], 0);
   const totalIncomes = OWNERS.reduce((s, o) => s + breakdown.incomes[o], 0);
 

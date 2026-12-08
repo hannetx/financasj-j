@@ -6,6 +6,7 @@ import {
   expensesByCategoryForYear,
   getAvailableYears,
   getMonthSummary,
+  getSplitDayCashFlow,
   getUpcomingBills,
   monthlyIncomeExpenseForYear,
   parseAmount,
@@ -284,5 +285,38 @@ describe('getAvailableYears', () => {
   it('inclui anos fora da faixa quando há dado real neles (ex.: renda incerta a partir de 2027-01)', () => {
     const years = getAvailableYears(seedBills(), [], seedExpenses(), seedIncomes(), 2026);
     expect(years).toContain(2027);
+  });
+});
+
+describe('getSplitDayCashFlow', () => {
+  const bills: Bill[] = [
+    { id: 'b1', active: true, endMonth: null, name: 'Aluguel', category: 'moradia', owner: 'casal', dueDay: 10, expectedAmount: 1000 },
+    { id: 'b2', active: true, endMonth: null, name: 'Cartão', category: 'cartoes', owner: 'jo', dueDay: 20, expectedAmount: 300 },
+    { id: 'b3', active: true, endMonth: null, name: 'Internet', category: 'telefonia_internet', owner: 'casal', dueDay: 25, expectedAmount: 150 },
+  ];
+  const incomes: Income[] = [
+    { id: 'i1', name: 'Salário parte 1', owner: 'joao', amount: 2000, day: 5, kind: 'fixa', isBenefit: false },
+    { id: 'i2', name: 'Salário parte 2', owner: 'joao', amount: 1600, day: 20, kind: 'fixa', isBenefit: false },
+  ];
+
+  it('separa renda e contas em até-o-dia-20 (inclusive) e depois do dia 20', () => {
+    const result = getSplitDayCashFlow(bills, [], incomes, '2026-12');
+    expect(result.splitDay).toBe(20);
+    // antes do dia 20: salário parte 1 (dia 5) entra; aluguel (dia 10) vence
+    expect(result.before.income).toBeCloseTo(2000, 2);
+    expect(result.before.bills).toBeCloseTo(1000, 2);
+    expect(result.before.balance).toBeCloseTo(1000, 2);
+    // dia 20 em diante: salário parte 2 (dia 20) + cartão (dia 20) + internet (dia 25)
+    expect(result.after.income).toBeCloseTo(1600, 2);
+    expect(result.after.bills).toBeCloseTo(300 + 150, 2);
+    expect(result.after.balance).toBeCloseTo(1600 - 450, 2);
+  });
+
+  it('usa o valor real do lançamento do mês quando existe, não o previsto', () => {
+    const entries: BillEntry[] = [
+      { id: 'e1', billId: 'b1', month: '2026-12', amount: 1234.56, status: 'pago' },
+    ];
+    const result = getSplitDayCashFlow(bills, entries, incomes, '2026-12');
+    expect(result.before.bills).toBeCloseTo(1234.56, 2);
   });
 });

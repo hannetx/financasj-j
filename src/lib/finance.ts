@@ -612,6 +612,49 @@ export function getCashFlowEvents(
   });
 }
 
+export interface HalfMonthFlow {
+  income: number;
+  bills: number;
+  balance: number;
+}
+
+export interface SplitDayCashFlow {
+  splitDay: number;
+  before: HalfMonthFlow;
+  after: HalfMonthFlow;
+}
+
+/**
+ * Divide a renda e as contas do mês em dois blocos por dia de vencimento: até
+ * `splitDay` (inclusive) e depois dele. Pensado pro caso de salário dividido em
+ * duas parcelas no mês (ex.: uma parte antes do dia 20, outra parte no dia 20
+ * em diante) — mostra se o que entra em cada bloco cobre o que vence nele.
+ */
+export function getSplitDayCashFlow(
+  bills: Bill[],
+  entries: BillEntry[],
+  incomes: Income[],
+  month: MonthKey,
+  toggles: Record<string, boolean> = {},
+  splitDay = 20,
+): SplitDayCashFlow {
+  const events = getCashFlowEvents(bills, entries, incomes, month, toggles);
+
+  const before: HalfMonthFlow = { income: 0, bills: 0, balance: 0 };
+  const after: HalfMonthFlow = { income: 0, bills: 0, balance: 0 };
+
+  for (const ev of events) {
+    const bucket = ev.day < splitDay ? before : after;
+    if (ev.type === 'renda') bucket.income += ev.amount;
+    else bucket.bills += ev.amount;
+  }
+
+  before.balance = before.income - before.bills;
+  after.balance = after.income - after.bills;
+
+  return { splitDay, before, after };
+}
+
 /** Totais de gastos (fixos pagos/previstos + variáveis) dos últimos N meses, mais antigo primeiro. */
 export function lastMonthsTotals(
   bills: Bill[],

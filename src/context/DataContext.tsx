@@ -514,9 +514,10 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const importCsv = useCallback(async (file: File) => {
     try {
       const rawText = await file.text();
-      // Excel sempre grava um BOM no início do CSV (para acentos ficarem certos ao reabrir
-      // nele); sem remover, o cabeçalho "tabela" vira "﻿tabela" e não é reconhecido.
-      const text = rawText.replace(/^﻿/, '');
+      // Excel sempre grava um BOM (marca de ordem de bytes) no início do CSV, para
+      // acentos ficarem certos ao reabrir nele; sem remover, o cabeçalho "tabela" não é
+      // reconhecido.
+      const text = rawText.replace(/^\uFEFF/, '');
       const wb = XLSX.read(text, { type: 'string', raw: true });
       const sheet = wb.Sheets[wb.SheetNames[0]];
       if (!sheet) throw new Error('CSV vazio.');

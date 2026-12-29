@@ -96,6 +96,7 @@ function billsToRows(bills: Bill[]) {
     valor_previsto: b.expectedAmount,
     ativa: b.active,
     ate: b.endMonth ?? '',
+    continua: b.carryForward !== false,
   }));
 }
 
@@ -168,6 +169,7 @@ function rowsToBills(rows: Row[]): Bill[] {
     expectedAmount: asNum(row.valor_previsto),
     active: asBool(row.ativa),
     endMonth: asStr(row.ate) || null,
+    carryForward: row.continua === undefined || row.continua === '' ? true : asBool(row.continua),
   }));
 }
 
@@ -262,6 +264,7 @@ const UNIFIED_CSV_HEADERS = [
   'dia',
   'valor_previsto',
   'ativa',
+  'continua',
   'ate',
   'conta_id',
   'renda_id',

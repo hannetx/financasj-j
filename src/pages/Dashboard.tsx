@@ -11,12 +11,14 @@ import { CategoryDonutChart } from '../components/charts/CategoryDonutChart';
 import { CategoryShareRings } from '../components/charts/CategoryShareRings';
 import { CategoryBreakdownList } from '../components/charts/CategoryBreakdownList';
 import { SplitDayCard } from '../components/split-day-card';
+import { MonthlyOutlookCard } from '../components/monthly-outlook';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useMonth } from '../context/MonthContext';
 import { useBillEntryMutation, useFinanceBundle } from '../hooks/useFinance';
 import { cn } from '../lib/utils';
 import {
+  addMonths,
   dateToMonthKey,
   expensesByCategoryForMonth,
   expensesByCategoryForYear,
@@ -28,6 +30,8 @@ import {
   monthlyIncomeExpenseForYear,
   splitMonthKey,
 } from '../lib/finance';
+
+const OUTLOOK_MONTHS = 6;
 
 export function Dashboard() {
   const { month } = useMonth();
@@ -58,6 +62,17 @@ export function Dashboard() {
 
   const sobraPositive = summary.sobra >= 0;
   const totalExpenseMonth = summary.fixedTotal + summary.variableTotal;
+
+  const outlookItems = Array.from({ length: OUTLOOK_MONTHS }, (_, i) => {
+    const m = addMonths(month, i);
+    const s =
+      i === 0
+        ? summary
+        : getMonthSummary(bills, billEntries, expenses, incomes, incomeEntries, m, {
+            useEstimatedVariable: true,
+          });
+    return { month: m, sobra: s.sobra, isCurrent: i === 0 };
+  });
 
   return (
     <div className="space-y-6">
@@ -130,6 +145,8 @@ export function Dashboard() {
       </div>
 
       <SplitDayCard splitFlow={splitFlow} />
+
+      <MonthlyOutlookCard items={outlookItems} />
 
       <Card>
         <CardHeader>

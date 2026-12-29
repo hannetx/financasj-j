@@ -273,6 +273,28 @@ describe('billAmountForMonth', () => {
     expect(billAmountForMonth(nubank, '2026-12', withJaneiro)).toBe(759.65);
     expect(billAmountForMonth(nubank, '2027-01', withJaneiro)).toBe(900);
   });
+
+  describe('carryForward: false (conta que não se repete sozinha, ex.: compra variável no cartão)', () => {
+    const shopee: Bill = { ...bill, id: 'b13', name: 'Shopee Jô', carryForward: false };
+
+    it('usa o valor da criação quando ainda não há nenhum lançamento, mesmo com carryForward false', () => {
+      expect(billAmountForMonth(shopee, '2026-12', [])).toBe(1000);
+    });
+
+    it('usa o lançamento do próprio mês normalmente', () => {
+      const entries: BillEntry[] = [
+        { id: 'e1', billId: 'b13', month: '2026-12', amount: 80, status: 'pago' },
+      ];
+      expect(billAmountForMonth(shopee, '2026-12', entries)).toBe(80);
+    });
+
+    it('NÃO repete o valor de um mês anterior num mês sem lançamento próprio', () => {
+      const entries: BillEntry[] = [
+        { id: 'e1', billId: 'b13', month: '2026-12', amount: 80, status: 'pago' },
+      ];
+      expect(billAmountForMonth(shopee, '2027-01', entries)).toBe(0);
+    });
+  });
 });
 
 describe('incomeAmountForMonth', () => {

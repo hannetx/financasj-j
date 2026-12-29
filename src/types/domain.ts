@@ -28,6 +28,15 @@ export interface Bill {
   expectedAmount: number;
   active: boolean;
   endMonth?: MonthKey | null;
+  /**
+   * Se o valor do último lançamento deve se repetir automaticamente nos meses
+   * seguintes sem lançamento próprio (ex.: aluguel, que não muda). Quando `false`,
+   * um mês futuro sem lançamento explícito não herda o valor de um mês anterior
+   * (fica "sem valor definido" até alguém preencher) — pensado pra compras/contas
+   * irregulares que não dá pra supor que vão se repetir (ex.: compras no cartão).
+   * Ausente ou `true` = repete (comportamento padrão).
+   */
+  carryForward?: boolean;
 }
 
 /** Um item dentro da fatura/lançamento de uma conta num mês (ex.: itens do cartão). */

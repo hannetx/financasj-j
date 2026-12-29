@@ -60,9 +60,18 @@ export function SheetTable({ children, className }: { children: React.ReactNode;
   );
 }
 
-export function SheetTh({ children, className }: { children: React.ReactNode; className?: string }) {
+export function SheetTh({
+  children,
+  className,
+  title,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  title?: string;
+}) {
   return (
     <th
+      title={title}
       className={cn(
         'whitespace-nowrap border-b border-border bg-muted/50 px-2 py-2 text-left text-xs font-semibold text-muted-foreground',
         className,

@@ -135,8 +135,11 @@ export function isBillActiveInMonth(bill: Bill, month: MonthKey): boolean {
 /**
  * Valor de uma conta no mês: usa o lançamento real desse mês se existir; senão,
  * repete o valor do lançamento real mais recente anterior (o valor "pega" até
- * ser alterado de novo); se a conta ainda não tem nenhum lançamento, usa o
- * valor informado na criação da conta.
+ * ser alterado de novo) — a não ser que `carryForward` seja `false`, caso em que
+ * um mês sem lançamento próprio não herda o de um mês anterior (fica 0, "sem
+ * valor definido"). Se a conta ainda não tem nenhum lançamento, usa o valor
+ * informado na criação da conta (isso vale mesmo com `carryForward: false` —
+ * é o valor base da conta, não uma repetição).
  */
 export function billAmountForMonth(
   bill: Bill,
@@ -149,9 +152,25 @@ export function billAmountForMonth(
   const priorEntries = entries
     .filter((e) => e.billId === bill.id && compareMonthKeys(e.month, month) < 0)
     .sort((a, b) => compareMonthKeys(b.month, a.month));
-  if (priorEntries.length > 0) return priorEntries[0].amount;
+  if (priorEntries.length > 0) {
+    return bill.carryForward === false ? 0 : priorEntries[0].amount;
+  }
 
   return bill.expectedAmount;
+}
+
+/** Verdadeiro quando o mês não tem lançamento próprio nem valor herdado (ver `billAmountForMonth`). */
+export function billHasNoValueForMonth(
+  bill: Bill,
+  month: MonthKey,
+  entries: BillEntry[],
+): boolean {
+  if (bill.carryForward === false) {
+    const hasExact = entries.some((e) => e.billId === bill.id && e.month === month);
+    if (hasExact) return false;
+    return entries.some((e) => e.billId === bill.id && compareMonthKeys(e.month, month) < 0);
+  }
+  return false;
 }
 
 export function billStatusForMonth(

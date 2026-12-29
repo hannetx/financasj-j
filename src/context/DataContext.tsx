@@ -390,7 +390,15 @@ export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<StoredData>(loadInitialData);
 
   useEffect(() => {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch (err) {
+      console.error('Falha ao salvar no armazenamento do navegador', err);
+      toast.error(
+        'Não deu pra salvar essa alteração neste navegador (modo anônimo/privado ou armazenamento bloqueado costumam ser a causa). Ela some se você recarregar a página.',
+        { duration: 8000 },
+      );
+    }
   }, [data]);
 
   const addBill = useCallback((input: BillInput) => {

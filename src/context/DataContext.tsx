@@ -389,6 +389,12 @@ const DataContext = createContext<DataContextValue | undefined>(undefined);
 export function DataProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<StoredData>(loadInitialData);
 
+  // Pede pro navegador não apagar os dados do app sob pressão de espaço (ex.: pouco
+  // armazenamento no celular). Sem efeito em navegadores que não suportam a API.
+  useEffect(() => {
+    navigator.storage?.persist?.().catch(() => {});
+  }, []);
+
   useEffect(() => {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));

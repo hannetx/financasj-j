@@ -26,11 +26,7 @@ import type {
 } from '../types/domain';
 
 const STORAGE_KEY = 'financas-jj:dados';
-// Suba este número sempre que seedBills()/seedBillEntries()/etc mudarem de um
-// jeito que precise chegar em quem já abriu o app antes: ao detectar uma
-// versão antiga salva, o app descarta o que tinha e recarrega os dados de
-// exemplo atualizados (ver loadInitialData abaixo).
-const STORAGE_VERSION = 2;
+const STORAGE_VERSION = 1;
 
 const DEFAULT_SPLIT_DAY = 20;
 
@@ -58,6 +54,35 @@ function seedData(): StoredData {
   };
 }
 
+/**
+ * Preenche no que já está salvo apenas o que falta em relação aos dados de
+ * exemplo atuais (contas e lançamentos por mês novos desde a última vez que a
+ * pessoa abriu o app) — sem nunca sobrescrever ou apagar o que ela já tem
+ * salvo. Assim uma correção nos dados de exemplo (ex.: valores novos vindos da
+ * planilha) chega em quem já usa o app, sem resetar edições feitas por ela.
+ */
+function mergeMissingSeedData(parsed: StoredData): StoredData {
+  const seedBillList = seedBills();
+  const seedEntryList = seedBillEntries();
+
+  const existingBillIds = new Set(parsed.bills.map((b) => b.id));
+  const newBills = seedBillList.filter((b) => !existingBillIds.has(b.id));
+
+  const billIdsAfterMerge = new Set([...existingBillIds, ...newBills.map((b) => b.id)]);
+  const existingEntryKeys = new Set(parsed.billEntries.map((e) => `${e.billId}:${e.month}`));
+  const newEntries = seedEntryList.filter(
+    (e) => billIdsAfterMerge.has(e.billId) && !existingEntryKeys.has(`${e.billId}:${e.month}`),
+  );
+
+  if (newBills.length === 0 && newEntries.length === 0) return parsed;
+
+  return {
+    ...parsed,
+    bills: [...parsed.bills, ...newBills],
+    billEntries: [...parsed.billEntries, ...newEntries],
+  };
+}
+
 function loadInitialData(): StoredData {
   if (typeof window === 'undefined') return seedData();
   try {
@@ -74,7 +99,7 @@ function loadInitialData(): StoredData {
     if (!parsed.splitDay || parsed.splitDay < 1 || parsed.splitDay > 28) {
       parsed.splitDay = DEFAULT_SPLIT_DAY;
     }
-    return parsed;
+    return mergeMissingSeedData(parsed);
   } catch {
     return seedData();
   }

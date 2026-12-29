@@ -33,12 +33,12 @@ export function seedBills(): Bill[] {
     { id: 'b6', ...base, name: 'Aluguel', category: 'moradia', owner: 'casal', dueDay: 10, expectedAmount: 1100 },
     { id: 'b7', ...base, name: 'Condomínio', category: 'moradia', owner: 'casal', dueDay: 10, expectedAmount: 335 },
     { id: 'b8', ...base, name: 'Vivo Jô', category: 'telefonia_internet', owner: 'jo', dueDay: 10, expectedAmount: 71 },
-    { id: 'b9', ...base, name: 'Algar (internet casa)', category: 'telefonia_internet', owner: 'casal', dueDay: 12, expectedAmount: 152 },
-    { id: 'b10', ...base, name: 'PicPay (cartão)', category: 'cartoes', owner: 'casal', dueDay: 15, expectedAmount: 300 },
+    { id: 'b9', ...base, name: 'Algar (internet casa)', category: 'telefonia_internet', owner: 'casal', dueDay: 11, expectedAmount: 152 },
+    { id: 'b10', ...base, name: 'PicPay (cartão)', category: 'cartoes', owner: 'casal', dueDay: 15, expectedAmount: 280.21 },
     // carryForward: false — empréstimo perto de quitar, o valor parcela vem mudando mês a mês.
     { id: 'b11', ...base, name: 'Empréstimo Mercado Pago', category: 'emprestimos', owner: 'casal', dueDay: 16, expectedAmount: 120.95, carryForward: false },
     // carryForward: false — compra variável, não é todo mês que tem.
-    { id: 'b12', ...base, name: 'C&A', category: 'cartoes', owner: 'jo', dueDay: 20, expectedAmount: 52.01, carryForward: false },
+    { id: 'b12', ...base, name: 'C&A', category: 'cartoes', owner: 'jo', dueDay: 20, expectedAmount: 51.99, carryForward: false },
     { id: 'b13', ...base, name: 'Shopee Jô', category: 'cartoes', owner: 'jo', dueDay: 20, expectedAmount: 80, carryForward: false },
     { id: 'b14', ...base, name: 'Vivo João', category: 'telefonia_internet', owner: 'joao', dueDay: 6, expectedAmount: 83.7 },
     { id: 'b15', ...base, name: 'Faculdade João', category: 'educacao', owner: 'joao', dueDay: 8, expectedAmount: 87.71 },

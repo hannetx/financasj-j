@@ -12,6 +12,7 @@ import { CategoryShareRings } from '../components/charts/CategoryShareRings';
 import { CategoryBreakdownList } from '../components/charts/CategoryBreakdownList';
 import { SplitDayCard } from '../components/split-day-card';
 import { MonthlyOutlookCard } from '../components/monthly-outlook';
+import { ReserveNextMonthCard } from '../components/reserve-next-month-card';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Skeleton } from '../components/ui/skeleton';
 import { useMonth } from '../context/MonthContext';
@@ -77,6 +78,8 @@ export function Dashboard() {
   return (
     <div className="space-y-6">
       <PageMonthHeader />
+
+      <ReserveNextMonthCard sobra={summary.sobra} fixedTotal={summary.fixedTotal} incomeCash={summary.incomeCash} />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Card className="overflow-hidden">

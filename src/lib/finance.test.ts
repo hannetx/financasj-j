@@ -7,6 +7,7 @@ import {
   getAvailableYears,
   getMonthSummary,
   getSplitDayCashFlow,
+  getMonthBillsChecklist,
   getUpcomingBills,
   incomeAmountForMonth,
   monthlyIncomeExpenseForYear,
@@ -159,6 +160,26 @@ describe('getUpcomingBills', () => {
     ];
     const upcoming = getUpcomingBills(bills, [], '2026-12-05', 7);
     expect(upcoming.find((u) => u.bill.id === 'x2')).toBeDefined();
+  });
+});
+
+describe('getMonthBillsChecklist', () => {
+  const bills: Bill[] = [
+    { id: 'c1', name: 'Vence dia 20', category: 'outros', owner: 'casal', dueDay: 20, expectedAmount: 100, active: true, endMonth: null },
+    { id: 'c2', name: 'Vence dia 5', category: 'outros', owner: 'casal', dueDay: 5, expectedAmount: 50, active: true, endMonth: null },
+    { id: 'c3', name: 'Inativa', category: 'outros', owner: 'casal', dueDay: 1, expectedAmount: 10, active: false, endMonth: null },
+  ];
+
+  it('ordena por dia de vencimento, ignorando contas inativas', () => {
+    const items = getMonthBillsChecklist(bills, [], '2026-12');
+    expect(items.map((i) => i.bill.id)).toEqual(['c2', 'c1']);
+  });
+
+  it('inclui contas já pagas no mês (não some do checklist)', () => {
+    const entries: BillEntry[] = [{ id: 'e1', billId: 'c1', month: '2026-12', amount: 100, status: 'pago' }];
+    const items = getMonthBillsChecklist(bills, entries, '2026-12');
+    const paid = items.find((i) => i.bill.id === 'c1');
+    expect(paid?.status).toBe('pago');
   });
 });
 

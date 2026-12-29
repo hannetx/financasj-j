@@ -4,7 +4,7 @@ import { ArrowRight, Banknote, CheckCircle2, Gift, HandCoins, Receipt, TrendingD
 import { PageMonthHeader } from '../components/year-month-nav';
 import { StatCard } from '../components/stat-card';
 import { Sparkline } from '../components/sparkline';
-import { UpcomingBillsList } from '../components/upcoming-bills-list';
+import { MonthBillsChecklist } from '../components/month-bills-checklist';
 import { IncomeExpenseBarChart } from '../components/charts/IncomeExpenseBarChart';
 import { IncomeExpenseLineChart } from '../components/charts/IncomeExpenseLineChart';
 import { CategoryDonutChart } from '../components/charts/CategoryDonutChart';
@@ -23,9 +23,9 @@ import {
   expensesByCategoryForMonth,
   expensesByCategoryForYear,
   formatBRL,
+  getMonthBillsChecklist,
   getMonthSummary,
   getSplitDayCashFlow,
-  getUpcomingBills,
   lastMonthsTotals,
   monthlyIncomeExpenseForYear,
   splitMonthKey,
@@ -50,7 +50,7 @@ export function Dashboard() {
   const { year } = splitMonthKey(month);
   const summary = getMonthSummary(bills, billEntries, expenses, incomes, incomeEntries, month);
   const splitFlow = getSplitDayCashFlow(bills, billEntries, incomes, incomeEntries, month, {}, splitDay);
-  const upcoming = getUpcomingBills(bills, billEntries, referenceDate, 7);
+  const monthChecklist = getMonthBillsChecklist(bills, billEntries, month);
   const categoryTotalsMonth = expensesByCategoryForMonth(bills, billEntries, expenses, month);
   const categoryTotalsYear = expensesByCategoryForYear(bills, billEntries, expenses, year);
   const yearSeries = monthlyIncomeExpenseForYear(bills, billEntries, expenses, incomes, incomeEntries, year);
@@ -150,18 +150,19 @@ export function Dashboard() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Vence nos próximos 7 dias</CardTitle>
+          <CardTitle>Contas do mês, em ordem de vencimento</CardTitle>
         </CardHeader>
         <CardContent className="pt-0">
-          <UpcomingBillsList
-            items={upcoming}
+          <MonthBillsChecklist
+            items={monthChecklist}
             categories={categories}
+            today={referenceDate}
             isSaving={markPaid.isPending}
-            onMarkPaid={(item) =>
+            onTogglePaid={(item) =>
               markPaid.mutate({
                 billId: item.bill.id,
                 month,
-                changes: { status: 'pago' },
+                changes: { status: item.status === 'pago' ? 'pendente' : 'pago' },
                 fallbackAmount: item.amount,
               })
             }

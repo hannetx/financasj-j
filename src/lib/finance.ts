@@ -258,6 +258,41 @@ export function getUpcomingBills(
   return result.sort((a, b) => a.dueDate.localeCompare(b.dueDate));
 }
 
+export interface MonthBillChecklistItem {
+  bill: Bill;
+  dueDate: string;
+  amount: number;
+  status: 'pendente' | 'pago';
+  noValueYet: boolean;
+}
+
+/**
+ * Todas as contas ativas do mês (pagas e pendentes), em ordem de dia de
+ * vencimento — pensado pra um checklist de "ir clicando em pagar" seguindo a
+ * cronologia do mês, igual ao mapeamento que a planilha usava.
+ */
+export function getMonthBillsChecklist(
+  bills: Bill[],
+  entries: BillEntry[],
+  month: MonthKey,
+): MonthBillChecklistItem[] {
+  const result: MonthBillChecklistItem[] = [];
+
+  for (const bill of bills) {
+    if (!isBillActiveInMonth(bill, month)) continue;
+
+    result.push({
+      bill,
+      dueDate: dueDateInMonth(bill.dueDay, month),
+      amount: billAmountForMonth(bill, month, entries),
+      status: billStatusForMonth(bill, month, entries),
+      noValueYet: billHasNoValueForMonth(bill, month, entries),
+    });
+  }
+
+  return result.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.bill.name.localeCompare(b.bill.name));
+}
+
 // ---------------------------------------------------------------------------
 // Rendas
 // ---------------------------------------------------------------------------

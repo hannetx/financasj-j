@@ -26,7 +26,11 @@ import type {
 } from '../types/domain';
 
 const STORAGE_KEY = 'financas-jj:dados';
-const STORAGE_VERSION = 1;
+// Suba este número sempre que seedBills()/seedBillEntries()/etc mudarem de um
+// jeito que precise chegar em quem já abriu o app antes: ao detectar uma
+// versão antiga salva, o app descarta o que tinha e recarrega os dados de
+// exemplo atualizados (ver loadInitialData abaixo).
+const STORAGE_VERSION = 2;
 
 const DEFAULT_SPLIT_DAY = 20;
 
